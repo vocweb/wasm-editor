@@ -1,0 +1,39 @@
+{
+  "name": "wasm-editor-workspace",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=24.13.0",
+    "pnpm": "10.28.2"
+  },
+  "scripts": {
+    "preflight": "node src/tools/preflight.mjs",
+    "rust": "node src/tools/rust.mjs",
+    "test:tools": "node --test src/tools/checks/tests/runner.test.mjs src/tools/tests/preflight.test.mjs src/tools/checks/tests/architecture.test.mjs src/tools/checks/tests/security.test.mjs src/tools/tests/performance.test.mjs src/tools/checks/tests/behavior.test.mjs src/tools/checks/tests/tests-checker.test.mjs src/tools/checks/tests/dx.test.mjs",
+    "check:dod": "node src/tools/checks/dod.mjs",
+    "check:types": "tsc --noEmit -p src/tools/config/tsconfig.json",
+    "test:unit": "vitest run --config src/tools/config/vitest.config.ts",
+    "test:e2e": "playwright test --config src/tools/config/playwright.config.ts",
+    "check:architecture": "node src/tools/checks/architecture.mjs",
+    "check:security": "node src/tools/checks/security.mjs",
+    "build:wasm": "node src/tools/build/wasm.mjs",
+    "build:packages": "node src/tools/build/packages.mjs",
+    "check:behavior": "node src/tools/checks/behavior.mjs",
+    "check:dx": "node src/tools/checks/dx.mjs",
+    "check:tests": "node src/tools/checks/tests.mjs",
+    "dev": "vite --config src/tools/config/vite.config.ts",
+    "check:performance": "node src/tools/checks/performance.mjs",
+    "fuzz:smoke": "node src/tools/fuzz.mjs --smoke"
+  },
+  "devDependencies": {
+    "@fortawesome/free-solid-svg-icons": "7.3.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

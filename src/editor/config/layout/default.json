@@ -1,0 +1,26 @@
+{
+  "showOutline": false,
+  "showDocumentMinimap": false,
+  "rows": [
+    [
+      ["undo", "redo"],
+      ["paragraph", "heading1", "heading2", "heading3"],
+      ["font", "fontSize"],
+      ["bold", "italic", "underline", "strike"],
+      ["clearFormat"]
+    ],
+    [
+      ["textColor", "backgroundColor", "highlight"],
+      ["superscript", "subscript", "inlineCode"],
+      ["alignment", "lineHeight"],
+      ["bulletList", "orderedList", "taskList"],
+      ["outdent", "indent"]
+    ],
+    [
+      ["link", "insertImage", "insertTable", "insertEmbed"],
+      ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
+      ["search", "sourceEdit"],
+      ["fullViewport"]
+    ]
+  ]
+}

@@ -1,0 +1,55 @@
+name: Quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  node-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24.13.0', '24', '26', 'node']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Verify Node tooling compatibility
+        run: node --test src/tools/checks/tests/runner.test.mjs src/tools/tests/preflight.test.mjs
+  dod-required:
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24.13.0
+      - name: Verify gate runner
+        run: node --test src/tools/checks/tests/runner.test.mjs src/tools/tests/preflight.test.mjs
+      - name: Required DoD gate
+        if: ${{ always() }}
+        env:
+          DOD_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node src/tools/checks/dod.mjs --scope=pr
+      - name: Preserve evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dod-${{ github.sha }}-${{ github.run_attempt }}
+          path: src/tests/artifacts/
+          if-no-files-found: error
+          retention-days: 14

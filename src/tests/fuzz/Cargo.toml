@@ -1,0 +1,39 @@
+[package]
+name = "wasm-editor-fuzz"
+version = "0.1.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+wasm-editor-core = { path = "../../core" }
+
+[[bin]]
+name = "parser_html"
+path = "fuzz_targets/parser_html.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parser_markdown"
+path = "fuzz_targets/parser_markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "transaction"
+path = "fuzz_targets/transaction.rs"
+test = false
+doc = false
+bench = false
+
+[patch.crates-io]
+html5ever = { path = "../../vendor/html5ever" }

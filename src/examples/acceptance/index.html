@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="./favicon.svg"><title>Wasm Editor - editing workspace</title></head>
+<body>
+  <main>
+    <header><p class="eyebrow">Wasm Editor</p><h1>Your words. A stable foundation.</h1><p class="intro">Write, select, undo. The document lives in Rust; the browser keeps editing natural.</p></header>
+    <section aria-labelledby="editor-title"><div class="section-heading"><h2 id="editor-title">Document</h2><button id="preview" type="button">Update reading view</button></div><div id="editor"></div><p id="status" role="status">Loading editor…</p></section>
+    <section aria-labelledby="reader-title"><div class="section-heading"><h2 id="reader-title">Reading view</h2><button id="export" type="button">Export HTML</button></div><div id="viewer"></div></section>
+    <section id="export-section" hidden><label for="html-output">HTML from the document model</label><textarea id="html-output" readonly rows="8"></textarea></section>
+    <footer>No automatic saving. No content sent to a service.</footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

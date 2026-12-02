@@ -1,0 +1,8 @@
+packages:
+  - src/browser
+  - src/editor
+  - src/plugins/*
+  - src/adapters/*
+  - src/examples/*
+
+onlyBuiltDependencies: []

@@ -1,0 +1,441 @@
+{
+  "version": 1,
+  "package": {
+    "name": "@wasm-editor/editor",
+    "version": "0.1.0"
+  },
+  "exports": [
+    {
+      "name": ".:Annotation",
+      "signature": "[\"Annotation\",[[\"from\",\"number\"],[\"id\",\"string\"],[\"kind\",\"\\\"grammar\\\" | \\\"spelling\\\"\"],[\"message\",\"string\"],[\"range\",\"number\"],[\"suggestions\",\"readonly string[]\"],[\"text\",\"string\"],[\"to\",\"number\"]]]"
+    },
+    {
+      "name": ".:Asset",
+      "signature": "[\"Asset\",[[\"expiresAt\",\"string\"],[\"height\",\"number\"],[\"id\",\"string\"],[\"mimeType\",\"string\"],[\"name\",\"string\"],[\"size\",\"number\"],[\"url\",\"string\"],[\"variants\",\"readonly AssetVariant[]\"],[\"width\",\"number\"]]]"
+    },
+    {
+      "name": ".:AssetAdapter",
+      "signature": "[\"AssetAdapter\",[[\"delete\",\"(id: string, context: AssetContext) => Promise<Result<{ readonly id: string; }>>\"],[\"list\",\"(query: AssetQuery, context: AssetContext) => Promise<Result<AssetPage>>\"],[\"rename\",\"(id: string, name: string, context: AssetContext) => Promise<Result<Asset>>\"],[\"search\",\"(query: AssetSearch, context: AssetContext) => Promise<Result<AssetPage>>\"],[\"select\",\"(query: AssetQuery, context: AssetContext) => Promise<Result<Asset>>\"],[\"transform\",\"(id: string, operations: readonly AssetTransform[], context: AssetContext) => Promise<Result<Asset>>\"],[\"upload\",\"(input: AssetUpload, context: AssetContext) => Promise<Result<Asset>>\"],[\"variants\",\"(id: string, requests: readonly AssetVariantRequest[], context: AssetContext) => Promise<Result<readonly AssetVariant[]>>\"]]]"
+    },
+    {
+      "name": ".:assetManager",
+      "signature": "[\"(adapter: AssetAdapter) => AssetManager\",[]]"
+    },
+    {
+      "name": ".:AssetManager",
+      "signature": "[\"AssetManager\",[[\"cancel\",\"(key?: string) => void\"],[\"capabilities\",\"{ readonly delete: boolean; readonly list: boolean; readonly rename: boolean; readonly search: boolean; readonly select: boolean; readonly transform: boolean; readonly upload: boolean; readonly variants: boolean; }\"],[\"clipboard\",\"PluginClipboard\"],[\"commands\",\"{ readonly [x: string]: Command; }\"],[\"delete\",\"(id: string, options?: AssetOptions) => Promise<Result<{ readonly id: string; }>>\"],[\"destroy\",\"() => void\"],[\"highlightCode\",\"(text: string, language: string) => Promise<Result<readonly HighlightSpan[]>>\"],[\"id\",\"string\"],[\"list\",\"(query?: AssetQuery, options?: AssetOptions) => Promise<Result<AssetPage>>\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"nodeViews\",\"{ readonly [x: string]: NodeView; }\"],[\"rename\",\"(id: string, name: string, options?: AssetOptions) => Promise<Result<Asset>>\"],[\"search\",\"(query: AssetSearch, options?: AssetOptions) => Promise<Result<AssetPage>>\"],[\"select\",\"(query?: AssetQuery, options?: AssetOptions) => Promise<Result<Asset>>\"],[\"setup\",\"(editor: Editor) => void | (() => void)\"],[\"transform\",\"(id: string, operations: readonly AssetTransform[], options?: AssetOptions) => Promise<Result<Asset>>\"],[\"upload\",\"(input: AssetUpload, options?: AssetOptions) => Promise<Result<Asset>>\"],[\"variants\",\"(id: string, requests: readonly AssetVariantRequest[], options?: AssetOptions) => Promise<Result<readonly AssetVariant[]>>\"]]]"
+    },
+    {
+      "name": ".:AttributeDomain",
+      "signature": "[\"{ readonly type: 'bool' | 'id' | 'reference' | 'identifier' | 'image_sources'; } | { readonly type: 'integer'; readonly min: number; readonly max: number; } | { readonly type: 'text'; readonly max_bytes: number; } | { readonly type: 'enum'; readonly values: readonly string[]; } | { readonly type: 'url'; readonly kind: 'link' | 'image' | 'media'; } | { readonly type: 'css'; readonly property: string; readonly values: readonly string[]; }\",[[\"type\",\"\\\"bool\\\" | \\\"css\\\" | \\\"enum\\\" | \\\"id\\\" | \\\"identifier\\\" | \\\"image_sources\\\" | \\\"integer\\\" | \\\"reference\\\" | \\\"text\\\" | \\\"url\\\"\"]]]"
+    },
+    {
+      "name": ".:Attributes",
+      "signature": "[\"{ readonly [x: string]: string | number | boolean; }\",[]]"
+    },
+    {
+      "name": ".:AttributeSpec",
+      "signature": "[\"AttributeSpec\",[[\"domain\",\"{ readonly type: 'bool' | 'id' | 'reference' | 'identifier' | 'image_sources'; } | { readonly type: 'integer'; readonly min: number; readonly max: number; } | { readonly type: 'text'; readonly max_bytes: number; } | { readonly type: 'enum'; readonly values: readonly string[]; } | { readonly type: 'url'; readonly kind: 'link' | 'image' | 'media'; } | { readonly type: 'css'; readonly property: string; readonly values: readonly string[]; }\"],[\"required\",\"boolean\"]]]"
+    },
+    {
+      "name": ".:cellRange",
+      "signature": "[\"(grid: TableGrid, selection: Selection) => CellRange | null\",[]]"
+    },
+    {
+      "name": ".:CellRange",
+      "signature": "[\"CellRange\",[[\"bottom\",\"number\"],[\"left\",\"number\"],[\"right\",\"number\"],[\"top\",\"number\"]]]"
+    },
+    {
+      "name": ".:Change",
+      "signature": "[\"Change\",[[\"deltas\",\"readonly Delta[]\"],[\"redo\",\"number\"],[\"revision\",\"number\"],[\"selection\",\"{ readonly type: 'text'; readonly anchor: Position; readonly head: Position; } | { readonly type: 'cells'; readonly table: readonly number[]; readonly anchor: readonly [number, number]; readonly head: readonly [number, number]; }\"],[\"undo\",\"number\"],[\"version\",\"1\"]]]"
+    },
+    {
+      "name": ".:clipboard",
+      "signature": "[\"(options?: ClipboardOptions) => Plugin\",[]]"
+    },
+    {
+      "name": ".:ClipboardOptions",
+      "signature": "[\"ClipboardOptions\",[[\"markdownPaste\",\"boolean\"]]]"
+    },
+    {
+      "name": ".:code",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:Command",
+      "signature": "[\"Command\",[[\"execute\",\"(context: CommandContext, value?: string) => Result<CommandOperation>\"],[\"input\",\"{ readonly label: string; readonly options?: readonly string[]; readonly value?: string; }\"],[\"inputTypes\",\"readonly string[]\"],[\"label\",\"string\"],[\"readOnly\",\"boolean\"],[\"shortcut\",\"string\"],[\"state\",\"(context: CommandContext) => CommandState\"]]]"
+    },
+    {
+      "name": ".:CommandContext",
+      "signature": "[\"CommandContext\",[[\"childrenAt\",\"(path: readonly number[]) => readonly NodeRecord[]\"],[\"nodeAt\",\"(path: readonly number[]) => NodeRecord\"],[\"revision\",\"number\"],[\"schema\",\"Schema\"],[\"selection\",\"{ readonly type: 'text'; readonly anchor: Position; readonly head: Position; } | { readonly type: 'cells'; readonly table: readonly number[]; readonly anchor: readonly [number, number]; readonly head: readonly [number, number]; }\"],[\"storedMarks\",\"readonly Mark[]\"],[\"subtree\",\"(path: readonly number[]) => readonly NodeRecord[]\"],[\"tableGrid\",\"(path: readonly number[]) => import('./table').TableGrid\"]]]"
+    },
+    {
+      "name": ".:CommandOperation",
+      "signature": "[\"CommandOperation\",[[\"content\",\"{ readonly text: string; readonly format: 'html' | 'markdown' | 'text'; readonly mode?: 'insert' | 'replace'; }\"],[\"selection\",\"{ readonly type: 'text'; readonly anchor: Position; readonly head: Position; } | { readonly type: 'cells'; readonly table: readonly number[]; readonly anchor: readonly [number, number]; readonly head: readonly [number, number]; }\"],[\"steps\",\"readonly Step[]\"],[\"storedMarks\",\"readonly Mark[]\"]]]"
+    },
+    {
+      "name": ".:CommandState",
+      "signature": "[\"CommandState\",[[\"active\",\"boolean\"],[\"enabled\",\"boolean\"],[\"mixed\",\"boolean\"],[\"reason\",\"string\"],[\"value\",\"string\"]]]"
+    },
+    {
+      "name": ".:ContentView",
+      "signature": "[\"ContentView\",[[\"destroy\",\"() => void\"],[\"diagnostics\",\"readonly Diagnostic[]\"]]]"
+    },
+    {
+      "name": ".:ContentViewOptions",
+      "signature": "[\"ContentViewOptions\",[[\"element\",\"HTMLElement\"],[\"html\",\"string\"],[\"label\",\"string\"],[\"plugins\",\"readonly Plugin[]\"],[\"schema\",\"string\"],[\"signal\",\"AbortSignal\"],[\"theme\",\"string\"],[\"wasm\",\"ArrayBuffer | WebAssembly.Module | Response | URL\"]]]"
+    },
+    {
+      "name": ".:ConvertedDocument",
+      "signature": "[\"ConvertedDocument\",[[\"assets\",\"readonly Asset[]\"],[\"html\",\"string\"]]]"
+    },
+    {
+      "name": ".:countText",
+      "signature": "[\"(text: string, locale?: string) => TextStatistics\",[]]"
+    },
+    {
+      "name": ".:createContentView",
+      "signature": "[\"(options: ContentViewOptions) => Promise<Result<ContentView>>\",[]]"
+    },
+    {
+      "name": ".:createEditor",
+      "signature": "[\"(options: EditorOptions) => Promise<Result<Editor>>\",[]]"
+    },
+    {
+      "name": ".:defaultPageSettings",
+      "signature": "[\"PageSettings\",[[\"margin\",\"number\"],[\"orientation\",\"\\\"landscape\\\" | \\\"portrait\\\"\"],[\"paper\",\"\\\"A4\\\" | \\\"Letter\\\"\"]]]"
+    },
+    {
+      "name": ".:defaultPlugins",
+      "signature": "[\"(overrides?: readonly Plugin[]) => readonly Plugin[]\",[]]"
+    },
+    {
+      "name": ".:defaultToolbar",
+      "signature": "[\"readonly string[]\",[]]"
+    },
+    {
+      "name": ".:Diagnostic",
+      "signature": "[\"Diagnostic\",[[\"code\",\"string\"],[\"message\",\"string\"]]]"
+    },
+    {
+      "name": ".:DocumentAdapter",
+      "signature": "[\"DocumentAdapter\",[[\"convert\",\"(input: OfficeInput, context: ImportContext) => Promise<Result<ConvertedDocument>>\"]]]"
+    },
+    {
+      "name": ".:documentImport",
+      "signature": "[\"(adapter: DocumentAdapter) => DocumentImport\",[]]"
+    },
+    {
+      "name": ".:DocumentImport",
+      "signature": "[\"DocumentImport\",[[\"cancel\",\"() => void\"],[\"clipboard\",\"PluginClipboard\"],[\"commands\",\"{ readonly [x: string]: Command; }\"],[\"destroy\",\"() => void\"],[\"highlightCode\",\"(text: string, language: string) => Promise<Result<readonly HighlightSpan[]>>\"],[\"id\",\"string\"],[\"importFile\",\"(input: OfficeInput, options?: ImportOptions) => Promise<Result<ConvertedDocument>>\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"nodeViews\",\"{ readonly [x: string]: NodeView; }\"],[\"setup\",\"(editor: Editor) => void | (() => void)\"]]]"
+    },
+    {
+      "name": ".:documentTools",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:Editor",
+      "signature": "[\"Editor\",[[\"destroy\",\"() => void\"],[\"dispatch\",\"(transaction: Transaction) => Result<Change | View>\"],[\"element\",\"HTMLElement\"],[\"executeCommand\",\"(name: string, value?: string) => Result<unknown>\"],[\"exportContent\",\"(format: 'html' | 'markdown') => Result<ExportContent>\"],[\"getCommandState\",\"(name: string) => Result<CommandState>\"],[\"getHTML\",\"() => Result<ExportContent>\"],[\"getSchema\",\"() => Result<Schema>\"],[\"getSelection\",\"() => Result<{ revision: number; selection: Selection; }>\"],[\"getState\",\"() => Result<string>\"],[\"importContent\",\"(content: string, format: 'html' | 'markdown') => Result<Change | View>\"],[\"off\",\"<K extends keyof EditorEvents>(event: K, listener: (value: EditorEvents[K]) => void) => void\"],[\"on\",\"<K extends keyof EditorEvents>(event: K, listener: (value: EditorEvents[K]) => void) => () => void\"],[\"redo\",\"() => Result<Change | View>\"],[\"setHTML\",\"(html: string) => Result<Change | View>\"],[\"setReadOnly\",\"(value: boolean) => Result<void>\"],[\"setState\",\"(snapshot: string) => Result<Change | View>\"],[\"surface\",\"HTMLDivElement\"],[\"toolbar\",\"HTMLDivElement\"],[\"undo\",\"() => Result<Change | View>\"]]]"
+    },
+    {
+      "name": ".:EditorError",
+      "signature": "[\"EditorError\",[[\"code\",\"string\"],[\"message\",\"string\"]]]"
+    },
+    {
+      "name": ".:EditorEvents",
+      "signature": "[\"EditorEvents\",[[\"commandStateChange\",\"{ readonly revision: number; }\"],[\"diagnostics\",\"readonly Diagnostic[]\"],[\"documentChange\",\"{ readonly revision: number; readonly source: string; readonly deltas: readonly Delta[]; }\"],[\"error\",\"EditorError\"],[\"lifecycle\",\"\\\"composing\\\" | \\\"destroyed\\\" | \\\"failed\\\" | \\\"initializing\\\" | \\\"ready\\\" | \\\"rendering\\\"\"],[\"selectionChange\",\"{ readonly revision: number; readonly selection: Selection; }\"]]]"
+    },
+    {
+      "name": ".:EditorOptions",
+      "signature": "[\"EditorOptions\",[[\"element\",\"HTMLElement\"],[\"html\",\"string\"],[\"label\",\"string\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"placeholder\",\"string\"],[\"plugins\",\"readonly Plugin[]\"],[\"readOnly\",\"boolean\"],[\"schema\",\"string\"],[\"signal\",\"AbortSignal\"],[\"snapshot\",\"string\"],[\"theme\",\"string\"],[\"toolbar\",\"false | readonly string[]\"],[\"wasm\",\"ArrayBuffer | WebAssembly.Module | Response | URL\"]]]"
+    },
+    {
+      "name": ".:ExportContent",
+      "signature": "[\"ExportContent\",[[\"content\",\"string\"],[\"diagnostics\",\"readonly Diagnostic[]\"]]]"
+    },
+    {
+      "name": ".:exportResolved",
+      "signature": "[\"(editor: Pick<Editor, 'getHTML'>, values?: Readonly<Record<string, string>>) => Result<ExportContent>\",[]]"
+    },
+    {
+      "name": ".:formatting",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:GridCell",
+      "signature": "[\"GridCell\",[[\"colspan\",\"number\"],[\"column\",\"number\"],[\"path\",\"readonly number[]\"],[\"record\",\"NodeRecord\"],[\"row\",\"number\"],[\"rowspan\",\"number\"]]]"
+    },
+    {
+      "name": ".:HighlightSpan",
+      "signature": "[\"HighlightSpan\",[[\"kind\",\"\\\"comment\\\" | \\\"keyword\\\" | \\\"number\\\" | \\\"plain\\\" | \\\"punctuation\\\" | \\\"string\\\" | \\\"tag\\\"\"],[\"text\",\"string\"]]]"
+    },
+    {
+      "name": ".:HtmlRule",
+      "signature": "[\"HtmlRule\",[[\"attributes\",\"{ readonly [x: string]: string; }\"],[\"styles\",\"{ readonly [x: string]: string; }\"],[\"tag\",\"string\"]]]"
+    },
+    {
+      "name": ".:image",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:ImportContext",
+      "signature": "[\"ImportContext\",[[\"progress\",\"(value: ImportProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:ImportOptions",
+      "signature": "[\"ImportOptions\",[[\"onProgress\",\"(value: ImportProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:ImportProgress",
+      "signature": "[\"ImportProgress\",[[\"loaded\",\"number\"],[\"phase\",\"string\"],[\"total\",\"number\"]]]"
+    },
+    {
+      "name": ".:LanguageOptions",
+      "signature": "[\"LanguageOptions\",[[\"uiDirection\",\"\\\"ltr\\\" | \\\"rtl\\\"\"]]]"
+    },
+    {
+      "name": ".:languageTools",
+      "signature": "[\"(options?: LanguageOptions) => Plugin\",[]]"
+    },
+    {
+      "name": ".:layout",
+      "signature": "[\"(settings?: PageSettings) => Plugin\",[]]"
+    },
+    {
+      "name": ".:Lifecycle",
+      "signature": "[\"\\\"composing\\\" | \\\"destroyed\\\" | \\\"failed\\\" | \\\"initializing\\\" | \\\"ready\\\" | \\\"rendering\\\"\",[]]"
+    },
+    {
+      "name": ".:links",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:lists",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:localize",
+      "signature": "[\"(messages: Readonly<Record<string, string>>) => Plugin\",[]]"
+    },
+    {
+      "name": ".:Mark",
+      "signature": "[\"Mark\",[[\"attributes\",\"{ readonly [x: string]: string | number | boolean; }\"],[\"kind\",\"string\"]]]"
+    },
+    {
+      "name": ".:MarkSpec",
+      "signature": "[\"MarkSpec\",[[\"attributes\",\"{ readonly [x: string]: AttributeSpec; }\"],[\"html\",\"HtmlRule\"]]]"
+    },
+    {
+      "name": ".:media",
+      "signature": "[\"(options?: MediaOptions) => Plugin\",[]]"
+    },
+    {
+      "name": ".:MediaOptions",
+      "signature": "[\"MediaOptions\",[[\"autoLoad\",\"boolean\"],[\"providers\",\"readonly MediaProvider[]\"]]]"
+    },
+    {
+      "name": ".:MediaProvider",
+      "signature": "[\"MediaProvider\",[[\"embedURL\",\"(source: URL) => URL\"],[\"id\",\"string\"],[\"origin\",\"string\"]]]"
+    },
+    {
+      "name": ".:Mention",
+      "signature": "[\"Mention\",[[\"id\",\"string\"],[\"label\",\"string\"]]]"
+    },
+    {
+      "name": ".:MentionContext",
+      "signature": "[\"MentionContext\",[[\"progress\",\"(value: MentionProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:MentionOptions",
+      "signature": "[\"MentionOptions\",[[\"onProgress\",\"(value: MentionProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:MentionProgress",
+      "signature": "[\"MentionProgress\",[[\"loaded\",\"number\"],[\"total\",\"number\"]]]"
+    },
+    {
+      "name": ".:MentionQuery",
+      "signature": "[\"MentionQuery\",[[\"limit\",\"number\"],[\"text\",\"string\"]]]"
+    },
+    {
+      "name": ".:mentions",
+      "signature": "[\"(source: MentionSource) => Mentions\",[]]"
+    },
+    {
+      "name": ".:Mentions",
+      "signature": "[\"Mentions\",[[\"cancel\",\"() => void\"],[\"clipboard\",\"PluginClipboard\"],[\"commands\",\"{ readonly [x: string]: Command; }\"],[\"destroy\",\"() => void\"],[\"highlightCode\",\"(text: string, language: string) => Promise<Result<readonly HighlightSpan[]>>\"],[\"id\",\"string\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"nodeViews\",\"{ readonly [x: string]: NodeView; }\"],[\"query\",\"(text: string, options?: MentionOptions) => Promise<Result<readonly Mention[]>>\"],[\"select\",\"(id: string) => Promise<Result<unknown>>\"],[\"setup\",\"(editor: Editor) => void | (() => void)\"]]]"
+    },
+    {
+      "name": ".:MentionSource",
+      "signature": "[\"MentionSource\",[[\"query\",\"(query: MentionQuery, context: MentionContext) => Promise<Result<readonly Mention[]>>\"]]]"
+    },
+    {
+      "name": ".:NodeRecord",
+      "signature": "[\"NodeRecord\",[[\"attributes\",\"{ readonly [x: string]: string | number | boolean; }\"],[\"children\",\"number\"],[\"kind\",\"string\"],[\"marks\",\"readonly Mark[]\"],[\"text\",\"string | null\"]]]"
+    },
+    {
+      "name": ".:NodeSpec",
+      "signature": "[\"NodeSpec\",[[\"atom\",\"boolean\"],[\"attributes\",\"{ readonly [x: string]: AttributeSpec; }\"],[\"children\",\"readonly string[]\"],[\"html\",\"HtmlRule\"],[\"marks\",\"readonly string[]\"],[\"max_children\",\"number\"],[\"min_children\",\"number\"],[\"role\",\"string\"],[\"text_only\",\"boolean\"]]]"
+    },
+    {
+      "name": ".:NodeView",
+      "signature": "[\"(element: HTMLElement, record: NodeRecord, schema: Schema) => void | (() => void)\",[]]"
+    },
+    {
+      "name": ".:OfficeInput",
+      "signature": "[\"OfficeInput\",[[\"file\",\"Blob\"],[\"format\",\"\\\"docx\\\" | \\\"dotx\\\"\"],[\"name\",\"string\"]]]"
+    },
+    {
+      "name": ".:pageDimensions",
+      "signature": "[\"(settings: PageSettings) => Result<{ width: number; height: number; contentWidth: number; contentHeight: number; }>\",[]]"
+    },
+    {
+      "name": ".:PageSettings",
+      "signature": "[\"PageSettings\",[[\"margin\",\"number\"],[\"orientation\",\"\\\"landscape\\\" | \\\"portrait\\\"\"],[\"paper\",\"\\\"A4\\\" | \\\"Letter\\\"\"]]]"
+    },
+    {
+      "name": ".:Plugin",
+      "signature": "[\"Plugin\",[[\"clipboard\",\"PluginClipboard\"],[\"commands\",\"{ readonly [x: string]: Command; }\"],[\"highlightCode\",\"(text: string, language: string) => Promise<Result<readonly HighlightSpan[]>>\"],[\"id\",\"string\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"nodeViews\",\"{ readonly [x: string]: NodeView; }\"],[\"setup\",\"(editor: Editor) => void | (() => void)\"]]]"
+    },
+    {
+      "name": ".:PluginClipboard",
+      "signature": "[\"PluginClipboard\",[[\"accepts\",\"(context: CommandContext) => boolean\"],[\"clear\",\"(context: CommandContext) => Result<CommandOperation>\"],[\"copy\",\"(context: CommandContext) => Result<{ document: readonly NodeRecord[]; text: string; }>\"],[\"paste\",\"(context: CommandContext, document: readonly NodeRecord[] | null, text: string) => Result<CommandOperation>\"],[\"selection\",\"\\\"cells\\\" | \\\"text\\\"\"]]]"
+    },
+    {
+      "name": ".:Position",
+      "signature": "[\"Position\",[[\"offset\",\"number\"],[\"path\",\"readonly number[]\"]]]"
+    },
+    {
+      "name": ".:previewMergeFields",
+      "signature": "[\"(editor: Pick<Editor, 'getHTML'>, values?: Readonly<Record<string, string>>) => Result<ExportContent>\",[]]"
+    },
+    {
+      "name": ".:proofing",
+      "signature": "[\"(adapter: ProofingAdapter) => Proofing\",[]]"
+    },
+    {
+      "name": ".:Proofing",
+      "signature": "[\"Proofing\",[[\"apply\",\"(annotationId: string, suggestion: string) => Result<unknown>\"],[\"cancel\",\"() => void\"],[\"check\",\"(language: string, options?: ProofingOptions) => Promise<Result<ProofingReport>>\"],[\"clipboard\",\"PluginClipboard\"],[\"commands\",\"{ readonly [x: string]: Command; }\"],[\"destroy\",\"() => void\"],[\"highlightCode\",\"(text: string, language: string) => Promise<Result<readonly HighlightSpan[]>>\"],[\"id\",\"string\"],[\"locale\",\"{ readonly [x: string]: string; }\"],[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"nodeViews\",\"{ readonly [x: string]: NodeView; }\"],[\"setup\",\"(editor: Editor) => void | (() => void)\"]]]"
+    },
+    {
+      "name": ".:ProofingAdapter",
+      "signature": "[\"ProofingAdapter\",[[\"check\",\"(input: ProofingInput, context: ProofingContext) => Promise<Result<ProofingReport>>\"]]]"
+    },
+    {
+      "name": ".:ProofingContext",
+      "signature": "[\"ProofingContext\",[[\"progress\",\"(value: ProofingProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:ProofingInput",
+      "signature": "[\"ProofingInput\",[[\"language\",\"string\"],[\"ranges\",\"readonly ProofingRange[]\"],[\"revision\",\"number\"],[\"text\",\"string\"]]]"
+    },
+    {
+      "name": ".:ProofingOptions",
+      "signature": "[\"ProofingOptions\",[[\"onProgress\",\"(value: ProofingProgress) => void\"],[\"signal\",\"AbortSignal\"]]]"
+    },
+    {
+      "name": ".:ProofingProgress",
+      "signature": "[\"ProofingProgress\",[[\"loaded\",\"number\"],[\"total\",\"number\"]]]"
+    },
+    {
+      "name": ".:ProofingRange",
+      "signature": "[\"ProofingRange\",[[\"end\",\"number\"],[\"language\",\"string\"],[\"path\",\"readonly number[]\"],[\"start\",\"number\"]]]"
+    },
+    {
+      "name": ".:ProofingReport",
+      "signature": "[\"ProofingReport\",[[\"annotations\",\"readonly Annotation[]\"],[\"revision\",\"number\"]]]"
+    },
+    {
+      "name": ".:Result",
+      "signature": "[\"{ readonly ok: true; readonly value: T; readonly diagnostics: readonly Diagnostic[]; } | { readonly ok: false; readonly error: EditorError; readonly diagnostics: readonly Diagnostic[]; }\",[[\"diagnostics\",\"readonly Diagnostic[]\"],[\"ok\",\"boolean\"]]]"
+    },
+    {
+      "name": ".:Schema",
+      "signature": "[\"Schema\",[[\"marks\",\"{ readonly [x: string]: MarkSpec; }\"],[\"nodes\",\"{ readonly [x: string]: NodeSpec; }\"],[\"policy\",\"{ readonly base_url: string | null; readonly image_origins: readonly string[]; readonly media_origins: readonly string[]; }\"],[\"root\",\"string\"],[\"version\",\"1\"]]]"
+    },
+    {
+      "name": ".:search",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:SearchQuery",
+      "signature": "[\"SearchQuery\",[[\"matchCase\",\"boolean\"],[\"replacement\",\"string\"],[\"text\",\"string\"],[\"wholeWord\",\"boolean\"]]]"
+    },
+    {
+      "name": ".:Selection",
+      "signature": "[\"{ readonly type: 'text'; readonly anchor: Position; readonly head: Position; } | { readonly type: 'cells'; readonly table: readonly number[]; readonly anchor: readonly [number, number]; readonly head: readonly [number, number]; }\",[[\"anchor\",\"Position | readonly [number, number]\"],[\"head\",\"Position | readonly [number, number]\"],[\"type\",\"\\\"cells\\\" | \\\"text\\\"\"]]]"
+    },
+    {
+      "name": ".:slashCommands",
+      "signature": "[\"readonly [{ readonly name: 'paragraph'; readonly label: 'Paragraph'; }, { readonly name: 'heading1'; readonly label: 'Heading 1'; }, { readonly name: 'heading2'; readonly label: 'Heading 2'; }, { readonly name: 'bulletList'; readonly label: 'Bullet list'; }, { readonly name: 'orderedList'; readonly label: 'Numbered list'; }, { readonly name: 'quote'; readonly label: 'Quote'; }, { readonly name: 'codeBlock'; readonly label: 'Code block'; }]\",[]]"
+    },
+    {
+      "name": ".:specialCharacters",
+      "signature": "[\"readonly [{ readonly name: 'Copyright'; readonly value: '©'; }, { readonly name: 'Registered trademark'; readonly value: '®'; }, { readonly name: 'Trademark'; readonly value: '™'; }, { readonly name: 'Euro'; readonly value: '€'; }, { readonly name: 'Yen'; readonly value: '¥'; }, { readonly name: 'Nonbreaking space'; readonly value: ' '; }, { readonly name: 'Bullet'; readonly value: '•'; }, { readonly name: 'Ellipsis'; readonly value: '…'; }, { readonly name: 'Check mark'; readonly value: '✓'; }, { readonly name: 'Smiling face'; readonly value: '🙂'; }, { readonly name: 'Celebration'; readonly value: '🎉'; }, { readonly name: 'Thumbs up'; readonly value: '👍'; }, { readonly name: 'Heart'; readonly value: '❤️'; }, { readonly name: 'Developer'; readonly value: '👩‍💻'; }]\",[]]"
+    },
+    {
+      "name": ".:StaticTemplate",
+      "signature": "[\"StaticTemplate\",[[\"html\",\"string\"],[\"id\",\"string\"],[\"title\",\"string\"]]]"
+    },
+    {
+      "name": ".:Step",
+      "signature": "[\"{ readonly type: 'replaceText'; readonly path: readonly number[]; readonly from: number; readonly to: number; readonly insert: string; } | { readonly type: 'replaceChildren'; readonly path: readonly number[]; readonly from: number; readonly to: number; readonly insert: readonly NodeRecord[]; } | { readonly type: 'setMarks'; readonly path: readonly number[]; readonly marks: readonly Mark[]; } | { readonly type: 'setAttributes'; readonly path: readonly number[]; readonly attributes: Attributes; }\",[[\"path\",\"readonly number[]\"],[\"type\",\"\\\"replaceChildren\\\" | \\\"replaceText\\\" | \\\"setAttributes\\\" | \\\"setMarks\\\"\"]]]"
+    },
+    {
+      "name": ".:table",
+      "signature": "[\"() => Plugin\",[]]"
+    },
+    {
+      "name": ".:tableGrid",
+      "signature": "[\"(context: Pick<CommandContext, 'schema' | 'nodeAt' | 'childrenAt' | 'tableGrid'>, path: readonly number[]) => TableGrid\",[]]"
+    },
+    {
+      "name": ".:TableGrid",
+      "signature": "[\"TableGrid\",[[\"cells\",\"readonly GridCell[]\"],[\"height\",\"number\"],[\"path\",\"readonly number[]\"],[\"rows\",\"readonly { readonly path: readonly number[]; readonly record: NodeRecord; }[]\"],[\"slots\",\"readonly (readonly GridCell[])[]\"],[\"width\",\"number\"]]]"
+    },
+    {
+      "name": ".:templates",
+      "signature": "[\"(options?: TemplatesOptions) => Plugin\",[]]"
+    },
+    {
+      "name": ".:TemplatesOptions",
+      "signature": "[\"TemplatesOptions\",[[\"templates\",\"readonly StaticTemplate[]\"],[\"values\",\"{ readonly [x: string]: string; }\"]]]"
+    },
+    {
+      "name": ".:TextRule",
+      "signature": "[\"TextRule\",[[\"from\",\"string\"],[\"to\",\"string\"]]]"
+    },
+    {
+      "name": ".:TextStatistics",
+      "signature": "[\"TextStatistics\",[[\"characters\",\"number\"],[\"words\",\"number\"]]]"
+    },
+    {
+      "name": ".:Transaction",
+      "signature": "[\"Transaction\",[[\"kind\",\"\\\"command\\\" | \\\"composition\\\" | \\\"delete\\\" | \\\"import\\\" | \\\"paste\\\" | \\\"typing\\\"\"],[\"revision\",\"number\"],[\"selection\",\"Selection | null\"],[\"steps\",\"readonly Step[]\"],[\"timestampMs\",\"number\"],[\"version\",\"1\"]]]"
+    },
+    {
+      "name": ".:View",
+      "signature": "[\"View\",[[\"diagnostics\",\"readonly Diagnostic[]\"],[\"document\",\"readonly NodeRecord[]\"],[\"redo\",\"number\"],[\"revision\",\"number\"],[\"selection\",\"{ readonly type: 'text'; readonly anchor: Position; readonly head: Position; } | { readonly type: 'cells'; readonly table: readonly number[]; readonly anchor: readonly [number, number]; readonly head: readonly [number, number]; }\"],[\"undo\",\"number\"],[\"version\",\"1\"]]]"
+    },
+    {
+      "name": ".:writing",
+      "signature": "[\"(options?: WritingOptions) => Plugin\",[]]"
+    },
+    {
+      "name": ".:WritingOptions",
+      "signature": "[\"WritingOptions\",[[\"autoformat\",\"boolean\"],[\"autolink\",\"boolean\"],[\"rules\",\"readonly TextRule[]\"],[\"textReplacement\",\"boolean\"]]]"
+    },
+    {
+      "name": "./view:ContentView",
+      "signature": "[\"ContentView\",[[\"destroy\",\"() => void\"],[\"diagnostics\",\"readonly Diagnostic[]\"]]]"
+    },
+    {
+      "name": "./view:ContentViewOptions",
+      "signature": "[\"ContentViewOptions\",[[\"element\",\"HTMLElement\"],[\"html\",\"string\"],[\"label\",\"string\"],[\"plugins\",\"readonly Plugin[]\"],[\"schema\",\"string\"],[\"signal\",\"AbortSignal\"],[\"theme\",\"string\"],[\"wasm\",\"ArrayBuffer | WebAssembly.Module | Response | URL\"]]]"
+    },
+    {
+      "name": "./view:createContentView",
+      "signature": "[\"(options: ContentViewOptions) => Promise<Result<ContentView>>\",[]]"
+    }
+  ]
+}

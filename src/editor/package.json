@@ -1,0 +1,16 @@
+{
+  "name": "@wasm-editor/editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "types": "./dist/types/editor/src/index.d.ts",
+  "files": ["dist"],
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": { "types": "./dist/types/editor/src/index.d.ts", "import": "./dist/editor.js" },
+    "./view": { "types": "./dist/types/editor/src/view.d.ts", "import": "./dist/view.js" },
+    "./style.css": "./dist/editor.css",
+    "./wasm/wasm_editor_bg.wasm": "./dist/wasm/wasm_editor_bg.wasm"
+  }
+}

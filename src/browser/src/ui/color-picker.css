@@ -1,0 +1,30 @@
+.we-color-picker { display: grid; gap: var(--we-space-2); min-width: 0; font-size: var(--we-ui-size); line-height: 1.5; }
+.we-dialog .we-color-picker label { font: inherit; }
+.we-dialog .we-color-picker .we-color-search { min-height: var(--we-control); font-size: var(--we-body-size); }
+.we-dialog .we-color-picker p { margin: 0; font-size: var(--we-ui-size); }
+.we-color-status, .we-color-hint { color: var(--we-muted); }
+.we-color-list { box-sizing: border-box; position: relative; min-width: 0; max-height: min(calc(6 * var(--we-control)), 35dvh); min-height: var(--we-control); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-behavior: auto; border: 1px solid var(--we-border); border-radius: var(--we-space-1); background: var(--we-paper); color: var(--we-ink); }
+.we-color-list:focus-visible { border-color: var(--we-accent); outline: 2px solid var(--we-accent); outline-offset: 0; }
+.we-color-option { box-sizing: border-box; display: grid; grid-template-columns: var(--we-space-4) minmax(0, 1fr) var(--we-icon-size); align-items: center; gap: var(--we-space-2); min-width: 0; min-height: var(--we-control); padding: var(--we-space-2); border-inline-start: var(--we-space-1) solid transparent; cursor: pointer; }
+.we-color-option[hidden] { display: none; }
+.we-color-option:hover { background: var(--we-background); }
+.we-color-option:active { background: var(--we-selected); }
+.we-color-option[aria-selected='true'] { border-inline-start-color: var(--we-accent); background: var(--we-selected); font-weight: 600; }
+.we-color-list:focus-visible .we-color-active { outline: 2px solid var(--we-accent); outline-offset: -2px; }
+.we-color-text { min-width: 0; overflow-wrap: anywhere; }
+.we-color-hex { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.we-color-swatch { box-sizing: border-box; display: block; width: var(--we-space-4); height: var(--we-space-4); border: 1px solid var(--we-muted); border-radius: var(--we-space-1); }
+.we-color-swatch-transparent { background-color: var(--we-paper); background-image: conic-gradient(var(--we-border) 25%, transparent 0 50%, var(--we-border) 0 75%, transparent 0); background-size: var(--we-space-2) var(--we-space-2); }
+.we-color-check { visibility: hidden; width: var(--we-icon-size); font-size: var(--we-icon-size); text-align: center; }
+.we-color-option[aria-selected='true'] .we-color-check { visibility: visible; }
+
+/* 強制配色でも実際の色見本を残し、選択と focus は system color で区別する。 */
+/* Giữ màu thật của mẫu trong chế độ màu bắt buộc, dùng màu hệ thống để phân biệt chọn và focus. */
+@media (forced-colors: active) {
+  .we-color-swatch { forced-color-adjust: none; border-color: CanvasText; }
+  .we-color-swatch-transparent { background-color: #fff; background-image: conic-gradient(#808080 25%, transparent 0 50%, #808080 0 75%, transparent 0); }
+  .we-color-option[aria-selected='true'] { color: HighlightText; background: Highlight; border-inline-start-color: Highlight; }
+  .we-color-list:focus-visible, .we-color-list:focus-visible .we-color-active { outline-color: Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) { .we-color-list { scroll-behavior: auto; } }
