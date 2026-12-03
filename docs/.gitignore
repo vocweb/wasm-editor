@@ -3,6 +3,12 @@ adr
 api
 development
 integrations
+!/integrations/
+/integrations/*
+!/integrations/host.md
+!/integrations/documents.md
+!/integrations/language.md
+!/integrations/mentions.md
 plugins
 project
 prompt
