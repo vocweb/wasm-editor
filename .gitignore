@@ -60,6 +60,12 @@ next-env.d.ts
 # flutter
 .dart_tool
 build
+!/src/tools/build/
+/src/tools/build/*
+!/src/tools/build/packages.mjs
+!/src/tools/build/wasm.mjs
+!/src/tools/build/toolbar-layout-profile.mjs
+!/src/tools/build/toolbar-layout-profile.d.mts
 GoogleService-Info.plist
 
 repomix-output.xml
