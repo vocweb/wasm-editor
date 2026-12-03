@@ -1,5 +1,5 @@
 import { CoreHandle } from '../../wasm/pkg/wasm_editor.js';
-import type { Change, Command, CommandContext, CommandOperation, CommandState, Diagnostic, EditorEvents, EditorOptions, ExportContent, Lifecycle, Mark, NodeRecord, Plugin, PluginClipboard, Position, Result, Schema, Selection, Step, Transaction, View } from './api/types';
+import type { Change, Command, CommandContext, CommandOperation, CommandState, Diagnostic, EditorEvents, EditorOptions, ExportContent, Lifecycle, Mark, NodeRecord, NodeView, Plugin, PluginClipboard, Position, PublishedContent, Result, Schema, Selection, StaticNodeView, Step, Transaction, View } from './api/types';
 import { failure, success } from './api/types';
 import { Renderer } from './view/renderer';
 import type { NativeSession } from './input/native-session';
@@ -14,6 +14,7 @@ import './ui/editor.css';
 import { bindToolbarTooltip, setToolbarControl } from './ui/toolbar-control';
 import { createColorPicker } from './ui/color-picker';
 import { ToolbarLayout } from './ui/toolbar-layout';
+import { canonicalRecords, projectPublishedHTML } from './content/publication';
 
 const errorCode = (error: unknown): string => typeof error === 'string' ? error : error instanceof Error ? error.message : 'INTERNAL_ERROR';
 
@@ -62,6 +63,7 @@ export class Editor {
   private readonly original: Node[];
   private readonly originalClass: string;
   private readonly options: Pick<EditorOptions, 'toolbar' | 'locale'>;
+  private readonly optionsTheme: string;
   /**
    * 初期化済み handle を所有するため、通常は createEditor から生成する。
    * Sở hữu handle đã khởi tạo nên thông thường tạo qua createEditor.
@@ -83,6 +85,7 @@ export class Editor {
     this.clipboards = (options.plugins ?? []).flatMap(plugin => plugin.clipboard ? [plugin.clipboard] : []);
     this.plugins = options.plugins ?? [];
     this.readOnly = options.readOnly ?? false;
+    this.optionsTheme = options.theme ?? '';
     this.schema = JSON.parse(schemaJSON);
     const view: View = JSON.parse(core.getView());
     const { document: _records, ...metadata } = view;
@@ -101,6 +104,7 @@ export class Editor {
     this.toolbar.setAttribute('aria-label', locale.toolbar ?? 'Editor tools');
     const statusbar = document.createElement('div'); statusbar.className = 'we-statusbar';
     this.renderer = new Renderer(this.surface, this.schema, view, true, this.plugins);
+    if (options.theme) this.renderer.root.outer.dataset.wasmeTheme = options.theme;
     try {
     const identifiers = new Set<string>();
     for (const plugin of options.plugins ?? []) {
@@ -153,6 +157,7 @@ export class Editor {
       const view: View = JSON.parse(this.core.getView());
       this.renderer.destroy();
       this.renderer = new Renderer(this.surface, this.schema, view, true, this.plugins);
+      this.renderer.root.outer.dataset.wasmeTheme = this.optionsTheme;
       const { document: _records, ...metadata } = view;
       this.view = metadata;
       this.renderer.restore(view.selection);
@@ -168,7 +173,7 @@ export class Editor {
       const output: Change | View = JSON.parse(action());
       committed = true;
       try {
-        if ('document' in output) { this.renderer.destroy(); this.renderer = new Renderer(this.surface, this.schema, output, true, this.plugins); }
+        if ('document' in output) { this.renderer.destroy(); this.renderer = new Renderer(this.surface, this.schema, output, true, this.plugins); this.renderer.root.outer.dataset.wasmeTheme = this.optionsTheme; }
         else this.renderer.apply(output);
         if ('document' in output) {
           const { document: _records, ...metadata } = output;
@@ -572,6 +577,43 @@ export class Editor {
    * @example const result = editor.getHTML(); if (!result.ok) throw new Error(result.error.code); const html = result.value.content;
    */
   getHTML(): Result<ExportContent> { return this.read(() => JSON.parse(this.core.getHTML())); }
+  /**
+   * 呼出時の状態だけを公開し、非同期装飾中の編集と破棄を安全に分離する。
+   * Chỉ xuất trạng thái lúc gọi để tách an toàn việc sửa và hủy trong khi tô sáng bất đồng bộ.
+   * @returns 正規化済み HTML と snapshot の版、または検証失敗。
+   * HTML đã chuẩn hóa cùng phiên bản snapshot hoặc thất bại kiểm tra.
+   * @example const result = await editor.getPublishedHTML(); if (result.ok) await save(result.value.content);
+   */
+  async getPublishedHTML(): Promise<Result<PublishedContent>> {
+    if (this.status === 'destroyed') return failure('DESTROYED');
+    if (this.status === 'failed') return failure('FAILED');
+    if (this.status !== 'ready' || this.native || this.trailingComposition) return failure('BUSY');
+    const destroyed = () => this.status === 'destroyed';
+    let temporary: CoreHandle | undefined;
+    try {
+      const view: View = JSON.parse(this.core.getView()), schema: Schema = JSON.parse(this.schemaJSON);
+      const schemaJSON = JSON.stringify(schema), theme = this.optionsTheme, highlightCode = this.highlightCode;
+      const nodeViews: Record<string, NodeView> = Object.create(null), staticNodeViews: Record<string, StaticNodeView> = Object.create(null);
+      for (const plugin of this.plugins) for (const [kind, render] of Object.entries(plugin.nodeViews ?? {})) {
+        nodeViews[kind] = render;
+        const staticRender = plugin.staticNodeViews?.[kind]; if (staticRender) staticNodeViews[kind] = staticRender;
+      }
+      const expected = canonicalRecords(view.document, schema);
+      const projected = await projectPublishedHTML({ nodes: view.document, schema, ownerDocument: this.element.ownerDocument.implementation.createHTMLDocument(''), nodeViews, staticNodeViews, ...(theme ? { theme } : {}), ...(highlightCode ? { highlightCode } : {}) });
+      if (destroyed()) return failure('DESTROYED');
+      if (!projected.ok) return projected;
+      temporary = new CoreHandle(schemaJSON, '');
+      const content = temporary.normalizePublishedHTML(projected.value);
+      temporary.setHTML(content);
+      const imported: View = JSON.parse(temporary.getView());
+      if (canonicalRecords(imported.document, schema) !== expected) return failure('PUBLISH_ROUNDTRIP_FAILED');
+      const diagnostics: readonly Diagnostic[] = imported.diagnostics.some(diagnostic => ['HTML_ATTRIBUTE_REMOVED', 'HTML_CONTROL_REMOVED', 'HTML_WRAPPER_REMOVED'].includes(diagnostic.code))
+        ? [...imported.diagnostics, { code: 'PUBLISH_PRESENTATION_REMOVED', message: 'Validated presentation was omitted on re-import; semantic records are unchanged.' }]
+        : imported.diagnostics;
+      return success({ content, diagnostics, revision: view.revision }, diagnostics);
+    } catch (error) { return failure(destroyed() ? 'DESTROYED' : errorCode(error)); }
+    finally { temporary?.destroy(); temporary?.free(); }
+  }
   /**
    * schema のコピーを返し、host による変更が editor の検証を変えないようにする。
    * Trả bản sao schema để thay đổi từ host không đổi việc kiểm tra của editor.

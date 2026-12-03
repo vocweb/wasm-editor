@@ -10,6 +10,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-uns
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ví dụ PHP - Wasm Editor</title>
     <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/editor.css">
+    <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/wasme-style.css">
     <link rel="stylesheet" href="./page.css">
     <script type="module" src="./main.js"></script>
   </head>

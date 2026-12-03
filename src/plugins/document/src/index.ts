@@ -4,7 +4,7 @@ import { clearClipboard, pasteClipboard } from '../../../browser/src/input/clipb
 import { compare, ordered } from '../../../browser/src/input/operations';
 import { at, branch, documentOperation, firstPosition, flatten, freshId, headings, occupiedIds, readTree, text, walk } from './model';
 import type { DocumentTree } from './model';
-import { documentNodeViews } from './view';
+import { documentNodeViews, documentStaticNodeViews } from './view';
 import { mountDocument } from './ui';
 
 export { documentNodeViews } from './view';
@@ -133,7 +133,7 @@ function editFootnote(context: CommandContext, value = ''): Result<CommandOperat
  */
 export function documentTools(): Plugin {
   const deleteCommand = (backward: boolean) => ({ label: backward ? 'Delete preceding footnote' : 'Delete following footnote', inputTypes: [backward ? 'deleteContentBackward' : 'deleteContentForward'], state: (context: CommandContext) => ({ enabled: deletionSelection(context, backward) !== null, active: false, mixed: false }), execute(context: CommandContext) { const selection = deletionSelection(context, backward); return selection ? clearClipboard({ ...context, selection }) : failure('NO_FOOTNOTE'); } });
-  return { id: 'document', nodeViews: documentNodeViews, commands: {
+  return { id: 'document', nodeViews: documentNodeViews, staticNodeViews: documentStaticNodeViews, commands: {
     documentTitle: { label: 'Document title', execute: title, input: { label: 'Title' } },
     insertTOC: { label: 'Insert table of contents', execute: context => toc(context, true) },
     updateTOC: { label: 'Update table of contents', execute: context => toc(context, false) },

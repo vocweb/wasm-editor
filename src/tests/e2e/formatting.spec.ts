@@ -134,7 +134,7 @@ test('basic code tools preserve whitespace while highlighting and editing', asyn
   await page.getByRole('dialog').getByRole('combobox').selectOption('javascript');
   await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click();
   const code = page.getByRole('textbox').locator('pre');
-  await expect(code.locator('.we-code-keyword')).toContainText('const');
+  await expect(code.locator('.wasme-code-keyword')).toContainText('const');
   await expect(code).toHaveText('const answer = 42;');
   await select(page, 18, 18);
   await page.keyboard.press('Enter');

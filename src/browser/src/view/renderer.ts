@@ -1,9 +1,10 @@
-import type { Attributes, Change, HtmlRule, Mark, NodeRecord, NodeView, Plugin, Position, Schema, Selection, View } from '../api/types';
+import type { Change, NodeRecord, NodeView, Plugin, Position, Schema, Selection, View } from '../api/types';
 import { cellRange, tableGrid, type TableGrid } from '../api/table';
+import { applyPresentationRule, decoratePresentation, presentationElement, presentationMarks } from '../content/presentation';
+import { buildContentMediaCard } from '../content/media';
 
 export interface Rendered { record: NodeRecord; children: Rendered[]; readonly outer: HTMLElement; readonly content: HTMLElement; readonly text: Text | null; path: number[] }
 export interface RenderRange { readonly parentPath: readonly number[]; readonly from: number; readonly to: number; readonly left: ChildNode | null; readonly right: ChildNode | null }
-const attributes: Readonly<Record<string, string>> = { reference: 'data-reference', protected: 'data-protected', checked: 'data-checked', language: 'data-language', style_name: 'data-style', multilevel: 'data-multilevel', asset_id: 'data-asset-id', media_src: 'data-media-src', media_type: 'data-media-type', provider: 'data-provider', merge_key: 'data-merge-key', merge_value: 'data-merge-value', fillable: 'data-fillable', mention_id: 'data-mention-id', mention_label: 'data-mention-label', footnote_number: 'data-footnote-number' };
 const voidTags: Readonly<Record<string, true>> = { br: true, hr: true, img: true };
 
 // Rust の検証済み DTO だけを DOM API で描画し、文字列を実行構文として扱わない。
@@ -62,37 +63,12 @@ export class Renderer {
     this.selectedCells.clear();
     this.element.removeAttribute('aria-description');
   }
-  private applyRule(element: HTMLElement, rule: HtmlRule, values: Attributes): void {
-    for (const [key, mapping] of Object.entries(rule.attributes)) {
-      const value = values[key];
-      if (value === undefined || value === false && !['checked', 'fillable'].includes(mapping)) continue;
-      if (mapping === 'protected') {
-        if (this.editable && value === true) element.contentEditable = 'false';
-        element.setAttribute('data-protected', String(value));
-      } else if (mapping === 'language') element.setAttribute('data-language', String(value));
-      else if (mapping === 'src' || mapping === 'href') element.setAttribute(mapping, new URL(String(value), this.schema.policy.base_url ?? this.element.ownerDocument.URL).href);
-      else if (mapping === 'srcset') element.setAttribute('srcset', String(value).split(',').map(candidate => {
-        const [url, width] = candidate.trim().split(/\s+/); return `${new URL(url!, this.schema.policy.base_url ?? this.element.ownerDocument.URL).href} ${width}`;
-      }).join(', '));
-      else element.setAttribute(attributes[mapping] ?? mapping, typeof value === 'boolean' && ['checked', 'multilevel', 'fillable'].includes(mapping) ? String(value) : value === true ? '' : String(value));
-    }
-    for (const [key, property] of Object.entries(rule.styles)) {
-      const value = values[key];
-      if (value !== undefined) element.style.setProperty(property.replaceAll('_', '-'), String(value));
-    }
-    if (rule.tag === 'a' && element.getAttribute('target') === '_blank') element.setAttribute('rel', 'noopener noreferrer');
+  private applyRule(element: HTMLElement, rule: Schema['nodes'][string]['html'], values: NodeRecord['attributes']): void {
+    applyPresentationRule(element, rule, values, this.schema.policy.base_url ?? this.element.ownerDocument.URL);
+    if (this.editable && values.protected === true) element.contentEditable = 'false';
   }
-  private marks(text: Text, marks: readonly Mark[]): Node {
-    let inner: Node = text;
-    for (const mark of [...marks].reverse()) {
-      const rule = this.schema.marks[mark.kind]?.html;
-      if (!rule) throw new Error('INVALID_SCHEMA');
-      const element = this.element.ownerDocument.createElement(rule.tag);
-      this.applyRule(element, rule, mark.attributes);
-      element.append(inner);
-      inner = element;
-    }
-    return inner;
+  private marks(text: Text, marks: NodeRecord['marks']): Node {
+    return presentationMarks(this.element.ownerDocument, text, marks, this.schema, this.schema.policy.base_url ?? this.element.ownerDocument.URL);
   }
   private forest(records: readonly NodeRecord[], base: number[]): Rendered[] {
     let cursor = 0;
@@ -101,10 +77,7 @@ export class Renderer {
       if (!record) throw new Error('INVALID_VIEW');
       const spec = this.schema.nodes[record.kind];
       if (!spec) throw new Error('INVALID_SCHEMA');
-      const tag = spec.html.tag === 'document' ? 'div' : spec.html.tag === 'text' ? 'span' : spec.html.tag;
-      const content = this.element.ownerDocument.createElement(tag);
-      const outer = tag === 'img' ? this.element.ownerDocument.createElement('span') : content;
-      if (outer !== content) outer.append(content);
+      const { content, outer } = presentationElement(this.element.ownerDocument, record, this.schema, this.schema.policy.base_url ?? this.element.ownerDocument.URL);
       outer.dataset.weNode = record.kind;
       const text = record.text === null ? null : this.element.ownerDocument.createTextNode(record.text);
       const result: Rendered = { record, children: [], outer, content, text, path };
@@ -198,32 +171,14 @@ export class Renderer {
     return result;
   }
   private decorateNode(node: Rendered): void {
-    if (this.schema.nodes[node.record.kind]?.html.tag === 'img') {
-      const image = node.content;
-      node.outer.replaceChildren(image);
-      image.removeAttribute('href'); image.removeAttribute('target');
-      if (node.record.attributes.href) {
-        const link = this.element.ownerDocument.createElement('a');
-        link.href = new URL(String(node.record.attributes.href), this.schema.policy.base_url ?? this.element.ownerDocument.URL).href;
-        if (node.record.attributes.target === '_blank') { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
-        link.append(image); node.outer.append(link);
-      }
-    }
-    if (node.record.kind === 'footnote_definition') {
-      node.outer.querySelector(':scope > [data-footnote-backlink]')?.remove();
-      const link = this.element.ownerDocument.createElement('a');
-      link.setAttribute('href', `#${String(node.record.attributes.reference)}`);
-      link.dataset.footnoteBacklink = 'true'; link.contentEditable = 'false';
-      link.textContent = `↩ ${String(node.record.attributes.number)}`;
-      link.setAttribute('aria-label', `Back to footnote ${String(node.record.attributes.number)}`);
-      node.outer.append(link);
-    }
+    decoratePresentation(node.outer, node.content, node.record, this.schema, this.schema.policy.base_url ?? this.element.ownerDocument.URL);
     if (!this.nodeViews[node.record.kind]) {
-      if (node.record.kind === 'merge_field') node.outer.textContent = String(node.record.attributes.value || `{{${String(node.record.attributes.key)}}}`);
+      if (node.record.kind === 'merge_field') node.outer.textContent = String(node.record.attributes.value ?? `{{${String(node.record.attributes.key)}}}`);
       else if (node.record.kind === 'mention') node.outer.textContent = `@${String(node.record.attributes.label)}`;
       else if (node.record.kind === 'footnote_ref') {
         const sup = this.element.ownerDocument.createElement('sup'), link = this.element.ownerDocument.createElement('a');
         link.setAttribute('href', `#${String(node.record.attributes.reference)}`); link.textContent = String(node.record.attributes.number);
+        link.setAttribute('aria-label', `Footnote ${String(node.record.attributes.number)}`);
         sup.append(link); node.outer.replaceChildren(sup);
       }
     }
@@ -231,11 +186,9 @@ export class Renderer {
     const sourceKey = Object.entries(rule.attributes).find(([, mapping]) => mapping === 'media_src')?.[0];
     if (this.schema.nodes[node.record.kind]?.atom && sourceKey && !this.nodeViews[node.record.kind]) {
       const titleKey = Object.entries(rule.attributes).find(([, mapping]) => mapping === 'title')?.[0];
-      const link = this.element.ownerDocument.createElement('a');
-      const source = String(node.record.attributes[sourceKey]);
-      link.href = new URL(source, this.schema.policy.base_url ?? this.element.ownerDocument.URL).href;
-      link.textContent = String(titleKey && node.record.attributes[titleKey] || source); link.rel = 'noopener noreferrer';
-      node.outer.replaceChildren(link);
+      const typeKey = Object.entries(rule.attributes).find(([, mapping]) => mapping === 'media_type')?.[0];
+      const source = new URL(String(node.record.attributes[sourceKey]), this.schema.policy.base_url ?? this.element.ownerDocument.URL).href;
+      buildContentMediaCard(node.outer, source, String(titleKey && node.record.attributes[titleKey] || `${typeKey && node.record.attributes[typeKey] || 'Media'} content`));
     }
     const cleanup = this.nodeViews[node.record.kind]?.(node.outer, node.record, this.schema);
     if (cleanup) this.nodeCleanups.set(node, cleanup);
@@ -281,7 +234,7 @@ export class Renderer {
             const to = Math.min(offset + value.length, tokenOffset + token.text.length);
             if (to > from) {
               const span = this.element.ownerDocument.createElement('span');
-              if (['plain', 'comment', 'string', 'number', 'keyword', 'punctuation', 'tag'].includes(token.kind)) span.className = `we-code-${token.kind}`;
+              if (['plain', 'comment', 'string', 'number', 'keyword', 'punctuation', 'tag'].includes(token.kind)) span.className = `wasme-code-${token.kind}`;
               span.textContent = token.text.slice(from - tokenOffset, to - tokenOffset);
               fragment.append(span);
             }

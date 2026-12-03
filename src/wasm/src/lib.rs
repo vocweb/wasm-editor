@@ -39,6 +39,14 @@ impl CoreHandle {
     /// Chỉ tạo HTML khi xuất tường minh. Ví dụ: `handle.getHTML()`.
     #[wasm_bindgen(js_name = getHTML)]
     pub fn get_html(&self) -> Result<String, JsValue> { self.live()?.html().map_err(error) }
+    /// handle の Schema と予算で再直列化し、公開時の検証漏れを防ぐ。
+    /// Tuần tự hóa lại bằng Schema và ngân sách của handle để tránh bỏ sót kiểm tra khi xuất bản.
+    #[wasm_bindgen(js_name = normalizePublishedHTML)]
+    pub fn normalize_published_html(&self, html: JsString) -> Result<String, JsValue> {
+        let engine = self.live()?;
+        let html = input(html, 10 * 1024 * 1024)?;
+        engine.normalize_published_html(&html).map_err(error)
+    }
     /// 損失診断を含め Markdown を生成する。例: `handle.getMarkdown()`。
     /// Tạo Markdown kèm chẩn đoán mất mát. Ví dụ: `handle.getMarkdown()`.
     #[wasm_bindgen(js_name = getMarkdown)]

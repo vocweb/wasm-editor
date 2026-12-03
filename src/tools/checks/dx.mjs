@@ -8,7 +8,7 @@ import { currentEvidence, validateEngines } from './tests.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const successful = result => result?.exitCode === 0 && result.signal === null && result.error === null;
-const requiredFiles = ['src/editor/dist/editor.js', 'src/editor/dist/view.js', 'src/editor/dist/editor.css', 'src/editor/dist/wasm/wasm_editor_bg.wasm', 'src/editor/dist/wasm/wasm_editor.js', 'src/editor/dist/LICENSE', 'src/editor/dist/THIRD-PARTY-NOTICES.txt'];
+const requiredFiles = ['src/editor/dist/editor.js', 'src/editor/dist/view.js', 'src/editor/dist/content.js', 'src/editor/dist/editor.css', 'src/editor/dist/wasme-style.css', 'src/editor/dist/wasm/wasm_editor_bg.wasm', 'src/editor/dist/wasm/wasm_editor.js', 'src/editor/dist/LICENSE', 'src/editor/dist/THIRD-PARTY-NOTICES.txt'];
 
 // 空の manifest や export 欠落を成功にしないため、manifest と pkg の公開配布契約を照合する。
 // Để không coi manifest rỗng hoặc thiếu export là đạt, đối chiếu hợp đồng phân phối công khai từ manifest và pkg.
@@ -21,9 +21,24 @@ export function validatePackageManifest(manifest, pkg) {
   }
   const exports = pkg.exports;
   return requiredFiles.every(path => files.has(path)) &&
-    exports?.['.']?.import === './dist/editor.js' && exports?.['./view']?.import === './dist/view.js' &&
-    exports?.['./style.css'] === './dist/editor.css' && exports?.['./wasm/wasm_editor_bg.wasm'] === './dist/wasm/wasm_editor_bg.wasm' &&
-    ['.', './view'].every(key => typeof exports[key].types === 'string' && exports[key].types.endsWith('.d.ts') && files.has(`src/editor/${exports[key].types.replace(/^\.\//, '')}`));
+    exports?.['.']?.import === './dist/editor.js' && exports?.['./view']?.import === './dist/view.js' && exports?.['./content']?.import === './dist/content.js' &&
+    exports?.['./style.css'] === './dist/editor.css' && exports?.['./wasme-style.css'] === './dist/wasme-style.css' && exports?.['./wasm/wasm_editor_bg.wasm'] === './dist/wasm/wasm_editor_bg.wasm' &&
+    ['.', './view', './content'].every(key => typeof exports[key].types === 'string' && exports[key].types.endsWith('.d.ts') && files.has(`src/editor/${exports[key].types.replace(/^\.\//, '')}`));
+}
+
+// entry から到達する chunk だけを辿り、editor の存在を全体 inventory と混同しない。
+// Chỉ duyệt chunk reachable từ entry để không nhầm editor trong inventory chung với dependency CMS.
+export function validateContentGraph(chunks) {
+  if (!Array.isArray(chunks)) return false;
+  const visited = new Set();
+  const visit = file => {
+    if (visited.has(file)) return true;
+    visited.add(file);
+    const chunk = chunks.find(chunk => chunk.file === file);
+    return chunk && Array.isArray(chunk.modules) && Array.isArray(chunk.imports) &&
+      !chunk.modules.some(id => /(?:^|\/)wasm\/|browser\/src\/(?:editor|content-view)\.ts|browser\/src\/view\/|editor\/src\/(?:index|view)\.ts/.test(id)) && chunk.imports.every(visit);
+  };
+  return Boolean(visit('content.js'));
 }
 
 // フレームワーク名だけの申告を証明にしないため、report と context に実行・tarball・assertion の一致を要求する。
@@ -248,7 +263,7 @@ export async function typescriptDocs(root) {
     if (!project) throw new Error('typescript-config-error');
     const { program, checker } = project;
     if ([...program.getConfigFileParsingDiagnostics(), ...program.getProgramDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()].length) throw new Error('public-api-type-errors');
-    const entries = ['src/editor/src/index.ts', 'src/editor/src/view.ts'].map(path => resolve(root, path));
+    const entries = ['src/editor/src/index.ts', 'src/editor/src/view.ts', 'src/editor/src/content.ts'].map(path => resolve(root, path));
     const declarationsOf = symbol => symbol.declarations.map(handle => handle.resolve(project)).filter(Boolean);
     const privateMember = node => node.modifiers?.some(modifier => modifier.kind === SyntaxKind.PrivateKeyword || modifier.kind === SyntaxKind.ProtectedKeyword);
     const seen = new Set(), missing = [], exports = [];
@@ -283,7 +298,7 @@ export async function typescriptDocs(root) {
           const node = property.valueDeclaration?.resolve(project) ?? declarationsOf(property)[0] ?? declaration;
           return [property.name, checker.typeToString(checker.getTypeOfSymbolAtLocation(property, node), node, flags)];
         }).sort((a, b) => a[0].localeCompare(b[0]));
-        exports.push({ name: `${entry.endsWith('/view.ts') ? './view' : '.'}:${exported.name}`, signature: JSON.stringify([checker.typeToString(type, declaration, flags), properties]) });
+        exports.push({ name: `${entry.endsWith('/view.ts') ? './view' : entry.endsWith('/content.ts') ? './content' : '.'}:${exported.name}`, signature: JSON.stringify([checker.typeToString(type, declaration, flags), properties]) });
       }
     }
     return { inspected: seen.size, missing, exports: exports.sort((a, b) => a.name.localeCompare(b.name)) };

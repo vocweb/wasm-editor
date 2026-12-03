@@ -67,6 +67,7 @@ export class ContentView {
     this.surface.setAttribute('role', 'article');
     this.surface.setAttribute('aria-label', options.label ?? 'Document');
     this.renderer = new Renderer(this.surface, schema, view, false, options.plugins);
+    if (options.theme) this.renderer.root.outer.dataset.wasmeTheme = options.theme;
     this.diagnostics = view.diagnostics;
     if (options.theme) element.classList.add(options.theme);
     element.classList.add('we-editor', 'we-viewer');

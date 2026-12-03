@@ -1,6 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
+const port = process.env.WASM_EDITOR_TEST_PORT ?? '4173';
+if (!/^[0-9]+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid WASM_EDITOR_TEST_PORT');
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: fileURLToPath(new URL('../../tests/e2e', import.meta.url)),
   outputDir: fileURLToPath(new URL('../../tests/artifacts/playwright', import.meta.url)),
@@ -13,14 +17,14 @@ export default defineConfig({
   globalTimeout: 300_000,
   reporter: [['list']],
   webServer: {
-    command: 'pnpm exec vite --config src/tools/config/vite.config.ts',
+    command: `pnpm exec vite --config src/tools/config/vite.config.ts --port ${port} --bypass-lock`,
     cwd: fileURLToPath(new URL('../../../', import.meta.url)),
-    url: 'http://127.0.0.1:4173',
+    url: baseURL,
     reuseExistingServer: false,
     timeout: 30_000,
   },
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL,
     trace: 'retain-on-failure',
   },
   projects: [

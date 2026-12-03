@@ -107,9 +107,9 @@ test('basic audio loads only on explicit activation in editor and reading view',
   await expect(surface.getByRole('button', { name: 'Load media' })).toBeVisible();
 });
 
-test('basic optional integrations are absent from the default editor', async ({ page }) => {
+test('basic optional integrations are absent from the default editor', async ({ page, baseURL }) => {
   const external: string[] = [];
-  page.on('request', request => { if (new URL(request.url()).origin !== 'http://127.0.0.1:4173') external.push(request.url()); });
+  page.on('request', request => { if (new URL(request.url()).origin !== new URL(baseURL!).origin) external.push(request.url()); });
   await open(page);
   await expect(page.getByRole('button', { name: 'Assets', exact: true, includeHidden: true })).toHaveCount(0);
   await expect(page.getByRole('toolbar').locator('[data-command="insertEmbed"]')).toBeDisabled();

@@ -175,20 +175,22 @@ test('the localization plugin changes UI labels without changing document data',
   const result = await page.evaluate(async plugin => {
     const element = document.createElement('div'); document.body.append(element);
     const style = document.createElement('style');
-    style.textContent = '.basic-theme { --we-ink: rgb(120, 40, 80); }'; document.head.append(style);
-    const created = await window.acceptance.createEditor({ element, html: '<p>Content</p>', plugins: [plugin], locale: { redo: 'Khôi phục' }, theme: 'basic-theme' });
+    style.textContent = '.dark { --we-ink: rgb(120, 40, 80); }'; document.head.append(style);
+    const created = await window.acceptance.createEditor({ element, html: '<p>Content</p>', plugins: [plugin], locale: { redo: 'Khôi phục' }, theme: 'dark' });
     if (!created.ok) throw new Error(created.error.code);
     const labels = Array.from(element.querySelectorAll('button')).slice(0, 2).map(button => button.getAttribute('aria-label'));
     const label = element.querySelector('[role=textbox]')?.getAttribute('aria-label');
     const toolbar = element.querySelector('[role=toolbar]')?.getAttribute('aria-label');
-    const color = getComputedStyle(element.querySelector('[role=textbox]')!).color;
+    const color = getComputedStyle(element.querySelector('.wasme-content')!).color;
+    const uiColor = getComputedStyle(element).color;
     const content = created.value.getHTML();
     created.value.destroy(); element.remove(); style.remove();
-    return { labels, label, toolbar, content, color };
+    return { labels, label, toolbar, content, color, uiColor };
   }, plugin);
   expect(result.labels).toEqual(['Hoàn tác', 'Khôi phục']);
   expect(result.label).toBe('Bài viết');
   expect(result.toolbar).toBe('Công cụ');
-  expect(result.color).toBe('rgb(120, 40, 80)');
+  expect(result.color).toBe('rgb(230, 234, 240)');
+  expect(result.uiColor).toBe('rgb(120, 40, 80)');
   expect(result.content.ok && result.content.value.content).toBe('<p>Content</p>');
 });

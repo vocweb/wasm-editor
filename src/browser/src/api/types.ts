@@ -484,6 +484,16 @@ export interface ExportContent {
   readonly diagnostics: readonly Diagnostic[]
 }
 /**
+ * 非同期出力を呼出時の版に結び付け、後続編集と混同させない。
+ * Gắn đầu ra bất đồng bộ với phiên bản lúc gọi để không nhầm với chỉnh sửa tiếp theo.
+ * @example const result = await editor.getPublishedHTML(); if (result.ok) console.log(result.value.revision);
+ */
+export interface PublishedContent extends ExportContent {
+  /** 保存する内容の版を示し、最新状態との比較を可能にする。
+   * Nêu phiên bản nội dung lưu để so sánh với trạng thái mới nhất. */
+  readonly revision: number
+}
+/**
  * command には読取窓口だけを渡し、変更は operation として検証させる。
  * Chỉ truyền cửa sổ đọc cho command để thay đổi được kiểm tra dưới dạng operation.
  * @example const root = context.nodeAt([]);
@@ -757,6 +767,20 @@ export interface PluginClipboard {
  */
 export type NodeView = (element: HTMLElement, record: NodeRecord, schema: Schema) => void | (() => void);
 /**
+ * 静的出力を実行時の資源から分離し、公開時の外部接続を防ぐ。
+ * Tách đầu ra tĩnh khỏi tài nguyên runtime để ngăn kết nối ngoài khi xuất bản.
+ * @param element - 静的な出力先。
+ * Đích đầu ra tĩnh.
+ * @param record - 検証済み node。
+ * Node đã kiểm tra.
+ * @param schema - snapshot の検証規則。
+ * Quy tắc kiểm tra của snapshot.
+ * @returns 値なし。同期 DOM だけを構築する。
+ * Không trả giá trị; chỉ dựng DOM đồng bộ.
+ * @example const render: StaticNodeView = (element, record) => { element.textContent = String(record.attributes.label); };
+ */
+export type StaticNodeView = (element: HTMLElement, record: NodeRecord, schema: Schema) => void;
+/**
  * 機能を宣言にまとめ、browser engine を個別 plugin から独立させる。
  * Gom tính năng vào khai báo để browser engine độc lập với từng plugin.
  * @example const plugin: Plugin = { id: 'host-tools' };
@@ -795,6 +819,9 @@ export interface Plugin {
   /** node 名で表示拡張を選び、文書データへ DOM を混ぜない。
    * Chọn phần mở rộng hiển thị theo tên node để không trộn DOM vào dữ liệu tài liệu. */
   readonly nodeViews?: Readonly<Record<string, NodeView>>;
+  /** 同じ plugin の表示拡張に静的能力を明示させ、ID から推測しない。
+   * Yêu cầu plugin khai báo khả năng tĩnh cho phần hiển thị của chính nó, không suy từ ID. */
+  readonly staticNodeViews?: Readonly<Record<string, StaticNodeView>>;
   /**
    * instance ごとの購読に cleanup を持たせ、editor の破棄に追従させる。
    * Gắn cleanup với đăng ký từng instance để theo vòng đời hủy editor.

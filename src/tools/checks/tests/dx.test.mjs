@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { validatePackageManifest, validateConsumers, validateLicenses, validatePluginGuide, validateDocumentationEvidence, validateReleaseEvidence, validateCompatibility, validateRuntimeModules, typescriptDocs } from '../dx.mjs';
+import { validatePackageManifest, validateContentGraph, validateConsumers, validateLicenses, validatePluginGuide, validateDocumentationEvidence, validateReleaseEvidence, validateCompatibility, validateRuntimeModules, typescriptDocs } from '../dx.mjs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const hash = 'a'.repeat(64);
-const paths = ['editor.js', 'view.js', 'editor.css', 'wasm/wasm_editor_bg.wasm', 'wasm/wasm_editor.js', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'types/editor/src/index.d.ts', 'types/editor/src/view.d.ts'];
-const pkg = { name: '@wasm-editor/editor', version: '0.1.0', type: 'module', exports: { '.': { import: './dist/editor.js', types: './dist/types/editor/src/index.d.ts' }, './view': { import: './dist/view.js', types: './dist/types/editor/src/view.d.ts' }, './style.css': './dist/editor.css', './wasm/wasm_editor_bg.wasm': './dist/wasm/wasm_editor_bg.wasm' } };
+const paths = ['editor.js', 'view.js', 'content.js', 'editor.css', 'wasme-style.css', 'wasm/wasm_editor_bg.wasm', 'wasm/wasm_editor.js', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'types/editor/src/index.d.ts', 'types/editor/src/view.d.ts', 'types/editor/src/content.d.ts'];
+const pkg = { name: '@wasm-editor/editor', version: '0.1.0', type: 'module', exports: { '.': { import: './dist/editor.js', types: './dist/types/editor/src/index.d.ts' }, './view': { import: './dist/view.js', types: './dist/types/editor/src/view.d.ts' }, './content': { import: './dist/content.js', types: './dist/types/editor/src/content.d.ts' }, './style.css': './dist/editor.css', './wasme-style.css': './dist/wasme-style.css', './wasm/wasm_editor_bg.wasm': './dist/wasm/wasm_editor_bg.wasm' } };
 const manifest = () => ({ version: 1, package: { name: pkg.name, version: pkg.version }, files: paths.map(path => ({ path: `src/editor/dist/${path}`, sha256: hash })) });
 
 test('package needs distinct editor/view entries, CSS, declarations, exact Wasm/glue and legal files', () => {
@@ -22,6 +22,18 @@ test('package needs distinct editor/view entries, CSS, declarations, exact Wasm/
   assert.equal(validatePackageManifest(escape, pkg), false);
   assert.equal(validatePackageManifest(manifest(), { ...pkg, version: '0.2.0' }), false);
   assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './view': { import: './dist/editor.js', types: pkg.exports['./view'].types } } }), false);
+  assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './wasme-style.css': undefined } }), false);
+  assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './content': undefined } }), false);
+});
+
+test('content graph rejects reachable editor and Wasm without rejecting unrelated editor entry', () => {
+  const graph = [{ file: 'content.js', modules: ['src/editor/src/content.ts'], imports: ['shared.js'] }, { file: 'shared.js', modules: ['src/browser/src/content/mount.ts'], imports: [] }, { file: 'editor.js', modules: ['src/browser/src/editor.ts'], imports: ['./wasm/wasm_editor.js'] }];
+  assert.equal(validateContentGraph(graph), true);
+  for (const module of ['src/browser/src/editor.ts', 'src/browser/src/content-view.ts', 'src/browser/src/view/renderer.ts', 'src/wasm/pkg/wasm_editor.js']) {
+    const dirty = structuredClone(graph); dirty[1].modules.push(module); assert.equal(validateContentGraph(dirty), false, module);
+  }
+  const external = structuredClone(graph); external[0].imports.push('./wasm/wasm_editor.js'); assert.equal(validateContentGraph(external), false);
+  assert.equal(validateContentGraph([]), false);
 });
 
 const context = { commit: 'a'.repeat(40), sourceDigest: 'b'.repeat(64), environmentDigest: 'c'.repeat(64) };
@@ -195,12 +207,14 @@ export const names: readonly string[] = ['Text'];
     await mkdir(join(root, 'src/editor/src'), { recursive: true });
     await writeFile(join(root, 'src/tools/config/tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, types: [] }, include: ['../../editor/src/**/*.ts'] }));
     await writeFile(join(root, 'src/editor/src/view.ts'), 'export {};');
+    await writeFile(join(root, 'src/editor/src/content.ts'), 'export { readLabel } from "./index";');
     const entry = join(root, 'src/editor/src/index.ts');
     await writeFile(entry, source);
     const complete = await typescriptDocs(root);
     assert.deepEqual(complete.missing, []);
     assert.ok(!complete.exports.find(entry => entry.name === '.:Owner').signature.includes('internal'));
     assert.deepEqual(JSON.parse(complete.exports.find(entry => entry.name === '.:names').signature), ['readonly string[]', []]);
+    assert.ok(complete.exports.some(entry => entry.name === './content:readLabel'));
     await writeFile(entry, source.replace(/ \* @param options[^\n]*\n/g, ''));
     assert.ok((await typescriptDocs(root)).missing.includes('readLabel'));
   } finally { await rm(root, { recursive: true, force: true }); }

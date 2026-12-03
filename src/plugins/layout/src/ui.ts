@@ -6,6 +6,7 @@ import { createContentView, type ContentView } from '../../../browser/src/conten
 import { documentNodeViews } from '../../document/src/view';
 import { pageDimensions, type PageSettings } from './index';
 import './layout.css';
+import contentStylesheetUrl from '../../../browser/src/ui/wasme-style.css?url';
 
 export function mountLayout(editor: Editor, initial: PageSettings): () => void {
   const doc = editor.element.ownerDocument, win = doc.defaultView!;
@@ -39,6 +40,8 @@ export function mountLayout(editor: Editor, initial: PageSettings): () => void {
     let viewer: ContentView | undefined, generation = 0, current = 1, total = 1, stride = 1, pending = 0, stale = true;
     let resize: ResizeObserver | undefined;
     let stylesheet: CSSStyleSheet | undefined;
+    let cssReady: Promise<void> | undefined;
+    let styled = false;
     const previous = button('previousPage', 'Previous page', () => go(current - 1));
     const next = button('nextPage', 'Next page', () => go(current + 1));
     const settings = (): PageSettings => ({ paper: paper.value as PageSettings['paper'], orientation: orientation.value as PageSettings['orientation'], margin: Number(margin.value) });
@@ -65,25 +68,39 @@ export function mountLayout(editor: Editor, initial: PageSettings): () => void {
       error.textContent = ''; const document = frame.contentDocument; if (!document) return false;
       if (!stylesheet) { stylesheet = new document.defaultView!.CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, stylesheet]; }
       const { contentWidth, contentHeight } = dimensions.value;
-      stylesheet.replaceSync(`html{background:#eef0f3}body{margin:16px;font:16px/1.65 system-ui;color:#20262e}.we-surface{padding:0;max-height:none;min-height:0;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}.we-surface>[data-we-node]{max-width:none;margin:0;width:${contentWidth}mm;height:${contentHeight}mm;column-width:${contentWidth}mm;column-gap:32px;column-fill:auto;background:white}p{margin:0 0 16px}h1,h2,h3{line-height:1.25}img{max-width:100%;height:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #596572;padding:8px}pre{white-space:pre-wrap}h1,h2,h3{break-after:avoid}figure{margin:0}[data-we-node="page_break"]{break-after:auto!important;border:0;height:0;margin:0}@page{size:${settings().paper} ${settings().orientation};margin:${settings().margin}mm}@media print{html,body{background:white;margin:0}.we-surface>[data-we-node]{width:auto;height:auto;columns:auto;background:transparent}[data-we-node="page_break"]{height:0!important;break-after:page!important}}`);
-      print.disabled = !viewer || stale; schedule(); return true;
+      stylesheet.replaceSync(`html{background:#eef0f3}body{margin:16px}.we-surface{padding:0;max-height:none;min-height:0;overflow:visible}.wasme-content{width:${contentWidth}mm;height:${contentHeight}mm;max-width:none;overflow:visible;column-width:${contentWidth}mm;column-gap:32px;column-fill:auto}.wasme-content h1,.wasme-content h2,.wasme-content h3{break-after:avoid}[data-we-node="page_break"]{break-after:auto!important;border:0;height:0;margin:0}@page{size:${settings().paper} ${settings().orientation};margin:${settings().margin}mm}@media print{html,body{background:white;margin:0}.wasme-content{width:auto;height:auto;columns:auto;background:transparent}[data-we-node="page_break"]{height:0!important;break-after:page!important}}`);
+      print.disabled = !styled || !viewer || stale; if (styled) schedule(); return true;
     };
     const refresh = async () => {
       if (!configure()) return;
       const html = editor.getHTML(), schema = editor.getSchema();
+      const theme = editor.surface.querySelector<HTMLElement>('.wasme-content')?.dataset.wasmeTheme;
       if (!html.ok || !schema.ok) { error.textContent = !html.ok ? html.error.message : !schema.ok ? schema.error.message : ''; return; }
       const token = ++generation; viewer?.destroy(); viewer = undefined; print.disabled = true;
+      if (!cssReady) cssReady = new Promise<void>((resolve, reject) => {
+        const document = frame.contentDocument!, link = document.createElement('link');
+        link.rel = 'stylesheet'; link.href = contentStylesheetUrl;
+        link.addEventListener('load', () => { styled = true; resolve(); }, { once: true });
+        link.addEventListener('error', () => reject(new Error('CSS_LOAD_FAILED')), { once: true });
+        document.head.append(link);
+      });
+      try { await cssReady; await frame.contentDocument!.fonts.ready; }
+      catch { error.textContent = 'CSS_LOAD_FAILED'; print.disabled = true; return; }
+      if (session.signal.aborted || token !== generation) return;
       const document = frame.contentDocument!; const target = document.createElement('div'); document.body.replaceChildren(target);
-      const rendered = await createContentView({ element: target, html: html.value.content, schema: JSON.stringify(schema.value), plugins: [{ id: 'document-preview', nodeViews: documentNodeViews }], signal: session.signal, label: 'Print document' });
+      const rendered = await createContentView({ element: target, html: html.value.content, schema: JSON.stringify(schema.value), ...(theme ? { theme } : {}), plugins: [{ id: 'document-preview', nodeViews: documentNodeViews }], signal: session.signal, label: 'Print document' });
       if (session.signal.aborted || token !== generation) { if (rendered.ok) rendered.value.destroy(); return; }
       if (!rendered.ok) { error.textContent = rendered.error.message; return; }
-      viewer = rendered.value; stale = false; current = 1; configure();
+      viewer = rendered.value;
+      await document.fonts.ready;
+      await Promise.all(Array.from(document.images, image => image.decode().catch(() => {})));
+      if (session.signal.aborted || token !== generation) return;
+      stale = false; current = 1; configure();
       resize?.disconnect(); resize = new ResizeObserver(schedule); resize.observe(target);
       document.addEventListener('load', schedule, { capture: true, signal: session.signal });
-      void document.fonts.ready.then(() => { if (!session.signal.aborted) schedule(); });
     };
     button('refreshPreview', 'Refresh preview', () => { void refresh(); });
-    const print = button('printDocument', 'Print document', () => { if (configure() && viewer && !stale) { frame.contentWindow?.focus(); frame.contentWindow?.print(); } }); print.classList.add('we-primary-action'); print.disabled = true;
+    const print = button('printDocument', 'Print document', () => { if (configure() && styled && viewer && !stale) { frame.contentWindow?.focus(); frame.contentWindow?.print(); } }); print.classList.add('we-primary-action'); print.disabled = true;
     const unsubscribe = editor.on('documentChange', () => { generation++; stale = true; status.textContent = 'Document changed. Refresh preview before printing.'; print.disabled = true; });
     const close = () => { generation++; session.abort(); unsubscribe(); resize?.disconnect(); if (pending) win.cancelAnimationFrame(pending); viewer?.destroy(); dialog.close(); dialog.remove(); closeActive = undefined; focusToolbarOpener(editor, opener); };
     button('close', 'Close', close); closeActive = close;

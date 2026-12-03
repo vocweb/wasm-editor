@@ -1,0 +1,5 @@
+html { font-size: 10px; }
+body { margin: 16px; }
+main { max-width: 800px; }
+.wasme-host { margin-block: 12px; color: magenta !important; font: italic 900 10px/3 serif !important; text-transform: uppercase !important; letter-spacing: 5px !important; word-spacing: 9px !important; text-shadow: 2px 2px red !important; -webkit-text-fill-color: lime !important; direction: rtl !important; --wasme-ink: magenta !important; --wasme-paper: lime !important; --wasme-background: cyan !important; --wasme-muted: yellow !important; --wasme-border: red !important; --wasme-accent: green !important; }
+p, span, h1, h2, table, td { color: magenta !important; font-size: 10px !important; text-transform: uppercase !important; }

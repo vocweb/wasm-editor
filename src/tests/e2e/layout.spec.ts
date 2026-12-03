@@ -72,3 +72,20 @@ test('preview reports stale content and readonly documents remain printable', as
   await expect(page.frameLocator('iframe[title="Print preview"]').getByRole('article')).toHaveText('Changed');
   await expect(dialog.getByRole('button', { name: 'Print document', exact: true })).toBeEnabled();
 });
+
+test('print stays disabled until content stylesheet loads and reports a CSS failure', async ({ page }) => {
+  await open(page, '<p>Print readiness</p>');
+  let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/wasme-style.css', async route => { await gate; await route.continue(); });
+  const layout = page.getByRole('button', { name: 'Page layout and print', exact: true, includeHidden: true });
+  await revealTool(layout); await layout.click();
+  const dialog = page.getByRole('dialog', { name: 'Page layout and print' });
+  await expect(dialog.getByRole('button', { name: 'Print document', exact: true })).toBeDisabled();
+  release(); await expect(dialog.getByRole('button', { name: 'Print document', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.unroute('**/wasme-style.css');
+  await page.route('**/wasme-style.css', route => route.fulfill({ status: 404, body: 'missing stylesheet' }));
+  await revealTool(layout); await layout.click();
+  await expect(dialog.getByRole('alert')).toHaveText('CSS_LOAD_FAILED');
+  await expect(dialog.getByRole('button', { name: 'Print document', exact: true })).toBeDisabled();
+});

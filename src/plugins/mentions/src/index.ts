@@ -3,7 +3,7 @@ import { setToolbarControl } from '../../../browser/src/ui/toolbar-control';
 import { toolbarPanels } from '../../../browser/src/ui/toolbar-catalog';
 import { registerToolbarControl } from '../../../browser/src/ui/toolbar-layout';
 import { failure, success } from '../../../browser/src/api/types';
-import type { Result } from '../../../browser/src/api/types';
+import type { Result, StaticNodeView } from '../../../browser/src/api/types';
 import type { Mention, MentionOptions, Mentions, MentionSource } from './contract';
 export type * from './contract';
 
@@ -16,6 +16,10 @@ export function mentionsValid(value: unknown): value is readonly Mention[] {
   });
 }
 function escape(value: string): string { return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'); }
+const mentionView: StaticNodeView = (element, record) => {
+  element.textContent = `@${String(record.attributes.label ?? '')}`;
+  element.setAttribute('aria-label', `Mention: ${String(record.attributes.label ?? '')}`);
+};
 /**
  * 検索先を host に委ね、応答を現在の文書と選択にだけ適用する。
  * Giao host nơi tìm và chỉ áp phản hồi lên tài liệu cùng vùng chọn hiện tại.
@@ -31,7 +35,8 @@ export function mentions(source: MentionSource): Mentions {
   let results: { values: readonly Mention[]; revision: number; generation: number } | undefined;
   const plugin: Mentions = {
     id: 'mentions',
-    nodeViews: { mention(element, record) { element.textContent = `@${String(record.attributes.label ?? '')}`; element.setAttribute('aria-label', `Mention: ${String(record.attributes.label ?? '')}`); } },
+    nodeViews: { mention: mentionView },
+    staticNodeViews: { mention: mentionView },
     commands: { insertMention: { label: 'Insert mention', execute(context) {
       if (!chosen) return failure('MENTION_NOT_READY');
       if (!context.schema.nodes.mention?.atom) return failure('MENTION_UNAVAILABLE');

@@ -1,6 +1,7 @@
 import { createEditor, createContentView } from '../../editor/src/index';
 import type { ContentView, Editor, EditorEvents } from '../../editor/src/index';
 import './page.css';
+import '../../browser/src/ui/wasme-style.css';
 
 const parameters = new URLSearchParams(location.search);
 const html = parameters.get('html') ?? (parameters.get('case') === 'empty' ? '' : '<h1>A place for clear thinking</h1><p>Start with an idea. Keep the words that matter.</p><p>Xin chào thế giới. 日本語を入力できます。👩‍💻</p>');

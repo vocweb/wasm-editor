@@ -78,6 +78,9 @@ pub mod policy;
 /// 木の参照を外へ渡さず、UTF-16 座標と選択方向を交換する。
 /// Trao đổi tọa độ UTF-16 và hướng chọn mà không truyền tham chiếu cây ra ngoài.
 pub mod position;
+/// 公開 HTML の検証を交換形式から分離し、表示用の文法だけを追加する。
+/// Tách kiểm tra HTML xuất bản khỏi định dạng trao đổi để chỉ bổ sung ngữ pháp trình bày.
+pub mod publication;
 /// 構造と属性領域を宣言で所有し、編集と codec の検証を一致させる。
 /// Sở hữu cấu trúc và miền thuộc tính bằng khai báo để thống nhất kiểm tra của chỉnh sửa và codec.
 pub mod schema;

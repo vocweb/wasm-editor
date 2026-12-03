@@ -200,7 +200,7 @@ pnpm build:wasm
 pnpm build:packages
 mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
 ```
 
 Bước tải dependency cần mạng. Sau đó bước build Wasm chạy Cargo offline. Build Wasm trước packages; [script build package](../../src/tools/build/packages.mjs) từ chối bằng chứng Wasm đã cũ. Tên tarball theo [manifest gói editor](../../src/editor/package.json).
@@ -219,6 +219,8 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory "$HTML_DEMO"
 Mở <http://127.0.0.1:4180/> trong trình duyệt, kể cả từ Windows khi dùng WSL2. Dùng HTTP, không dùng `file://`. Giữ terminal chạy. Nhấn `Ctrl+C` để dừng server.
 
 Bấm vào tài liệu rồi nhập nội dung. Editor mặc định cho phép chỉnh sửa và dùng toolbar mặc định mà không cần đổi JSON. Bấm **Xuất HTML** để đưa kết quả `getHTML()` vào textarea. [Entrypoint ví dụ](../../src/examples/html/main.js) không lưu lên server; tải lại trang không khôi phục nội dung đã sửa. Ứng dụng của bạn phải cung cấp chức năng lưu trữ.
+
+Ví dụ đã tải riêng CSS UI `editor.css` và CSS nội dung `wasme-style.css`. Khi lưu để hiển thị CMS, dùng `await editor.getPublishedHTML()` thay cho interchange `getHTML()`; backend kiểm và lưu fragment canonical, không lưu vỏ Shadow DOM hoặc CSS. Xem [luồng publish/CMS](../integrations/host.md#xuất-bản-và-cms) trước khi tích hợp. Viewer `./view` vẫn cần WASM; adapter đọc `./content` không cần.
 
 [HTTP server của Python](https://docs.python.org/3/library/http.server.html#command-line-interface) dùng để phát triển cục bộ, không dùng làm hosting production.
 

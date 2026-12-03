@@ -66,7 +66,7 @@ impl Importer<'_> {
                 let alias=match tag {"b"=>"strong","i"=>"em","del"|"strike"=>"s",_=>tag};
                 for (kind,spec) in schema.marks() {
                     if attributes.get("data-mark-type").is_some_and(|name|name!=kind) {continue;}
-                    let tag_matches=spec.html.tag.name()==alias && (spec.html.tag!=HtmlTag::Span || spec.html.styles.is_empty());
+                    let tag_matches=spec.html.tag.name()==alias && (spec.html.tag!=HtmlTag::Span || spec.html.styles.is_empty() && (attributes.get("data-mark-type").is_some_and(|name|name==kind) || spec.html.attributes.values().any(|mapping|attributes.contains_key(mapping.name()))));
                     let style_matches=spec.html.tag==HtmlTag::Span && spec.html.styles.values().any(|property|styles.iter().any(|(name,_)|name==property.name()) && !schema.nodes().values().any(|node|node.html.tag.name()==tag && node.html.styles.values().any(|declared|declared==property)));
                     if !tag_matches && !style_matches {continue;}
                     if !schema.node_spec("text")?.marks.contains(kind) {self.note("HTML_MARK_REMOVED","A mark not allowed on text was removed.");continue;}
@@ -80,7 +80,9 @@ impl Importer<'_> {
                 for (kind,spec) in schema.nodes().get_key_value(preferred).into_iter().chain(schema.nodes().iter().filter(|(kind,_)|kind.as_str()!=preferred)) {
                     if attributes.get("data-node-type").is_some_and(|name|name!=kind) {continue;}
                     if spec.html.tag.name()!=tag || matches!(spec.html.tag,HtmlTag::Document|HtmlTag::Text) {continue;}
-                    if spec.html.tag==HtmlTag::Span && spec.atom && (!raw.children.is_empty() || inherited!=marks) && !spec.html.attributes.values().any(|mapping|matches!(mapping,HtmlAttribute::MergeKey|HtmlAttribute::MentionId|HtmlAttribute::FootnoteNumber)) {continue;}
+                    // 表示用 span を atom の欠損と誤診しないよう、semantic marker の存在を確認する。
+                    // Kiểm sự hiện diện của marker semantic để không chẩn đoán nhầm span trình bày là atom thiếu thuộc tính.
+                    if spec.html.tag==HtmlTag::Span && spec.atom && (!raw.children.is_empty() || inherited!=marks) && !spec.html.attributes.values().any(|mapping|matches!(mapping,HtmlAttribute::MergeKey|HtmlAttribute::MentionId|HtmlAttribute::FootnoteNumber) && attributes.contains_key(mapping.name())) {continue;}
                     if let Some(mut values)=self.attributes(&spec.html,&spec.attributes,&attributes,&styles)? {
                         if spec.html.tag==HtmlTag::Img {
                             for mapping in [HtmlAttribute::Href,HtmlAttribute::Target] {

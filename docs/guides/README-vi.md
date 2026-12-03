@@ -54,14 +54,14 @@ mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
 
 export EDITOR_REPO="$PWD"
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
 ```
 
 Giữ các biến này trong cùng terminal để chạy các lệnh tích hợp bên dưới.
 
 - `src/wasm/pkg/` chứa tệp Wasm và binding được sinh tự động.
 - `src/editor/dist/` chứa JavaScript, CSS, khai báo kiểu, Wasm và tệp giấy phép.
-- `src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz` là gói để cài vào dự án khác.
+- `src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz` là gói để cài vào dự án khác.
 
 Sau khi sửa mã nguồn, chạy `build:wasm` trước `build:packages`. [Bước đóng gói](../../src/tools/build/packages.mjs) từ chối artifact Wasm cũ. Giữ nguyên các binding được sinh tự động. [Manifest package](../../src/editor/package.json) sở hữu các export và phiên bản tarball.
 
@@ -109,6 +109,7 @@ Thêm mã sau vào tệp khởi chạy phía trình duyệt, sau khi các phần
 ```js
 import { createEditor } from '@wasm-editor/editor';
 import '@wasm-editor/editor/style.css';
+import '@wasm-editor/editor/wasme-style.css';
 
 const button = document.querySelector('#export');
 const output = document.querySelector('#output');
@@ -166,7 +167,7 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory "$HTML_DEMO"
 
 Mở `http://127.0.0.1:4180/`. Nhấn `Ctrl+C` để dừng server. Dùng HTTP(S), không mở bằng `file://`.
 
-Với website tĩnh có sẵn, chép toàn bộ `src/editor/dist/` vào thư mục tài nguyên công khai. Tải `editor.js` bằng script module và `editor.css` bằng thẻ liên kết stylesheet. Giữ nguyên vị trí tương đối của `wasm/` và mọi JavaScript chunk. [Ví dụ HTML](../../src/examples/html/) có các đường dẫn import trực tiếp.
+Với website tĩnh có sẵn, chép toàn bộ `src/editor/dist/` vào thư mục tài nguyên công khai. Tải `editor.js` bằng script module, `editor.css` cho UI và `wasme-style.css` cho nội dung bằng hai thẻ stylesheet. Giữ nguyên vị trí tương đối của `wasm/` và mọi JavaScript chunk. [Ví dụ HTML](../../src/examples/html/) có các đường dẫn import trực tiếp.
 
 ## 6. PHP, React và Vue
 
@@ -216,12 +217,12 @@ Mở `http://127.0.0.1:4183/`. [Component Vue](../../src/examples/vue/App.vue) k
 - Phục vụ `.js` bằng MIME JavaScript, `.css` bằng `text/css` và `.wasm` bằng `application/wasm`. URL tài nguyên bị thiếu không được trả về trang HTML dự phòng của ứng dụng.
 - Giữ nguyên đường dẫn tài nguyên tương đối, kể cả khi triển khai dưới thư mục con. Bundler phải xuất tài nguyên Wasm của package.
 - Cho phép các origin cần thiết cho script, stylesheet và tài nguyên trong CSP. Biên dịch Wasm có thể cần `'wasm-unsafe-eval'` trong `script-src`. [Ví dụ HTML](../../src/examples/html/index.html) có CSP cùng origin với script và CSS tách riêng.
-- Import `@wasm-editor/editor/style.css` một lần khi dùng bundler. Với hosting tĩnh, tải `editor.css` bằng thẻ liên kết stylesheet.
+- Editor dùng cả `@wasm-editor/editor/style.css` và `@wasm-editor/editor/wasme-style.css`; CSS thứ nhất chỉ dành cho UI, không là alias. CMS dùng cùng phiên bản `wasme-style.css` bên trong shadow root, không tải CSS UI.
 - Nút toolbar dùng SVG Font Awesome Free đóng gói cục bộ, có nhãn truy cập và tooltip khi rê chuột hoặc focus. More tools hiển thị icon kèm nhãn chữ. Không cần CDN hoặc webfont Font Awesome; giữ ghi nhận Fonticons và thông báo CC BY 4.0/MIT trong `dist/THIRD-PARTY-NOTICES.txt`. [Bước đóng gói](../../src/tools/build/packages.mjs) sở hữu các thông báo này.
 - Để tùy chỉnh toolbar mặc định của SDK, sửa JSON trong mã nguồn rồi build lại theo [hướng dẫn profile](profiles/PROFILE-vi.md). Mảng `toolbar` tường minh và `false` không dùng bố trí hàng JSON; browser factory trực tiếp không tải profile SDK.
 - Ứng dụng chịu trách nhiệm gửi biểu mẫu, lưu trữ, xác thực và kiểm dữ liệu phía server. Không đưa secret dịch vụ vào mã chạy trên trình duyệt.
 - Quản lý tài sản, nhập tài liệu, proofing và mention là plugin tùy chọn. Chỉ cấu hình adapter khi cần. Ứng dụng tích hợp kiểm dịch vụ thật; xem [hướng dẫn tích hợp host](../integrations/host.md).
-- Để tạo trang đọc riêng, dùng `createContentView` từ `@wasm-editor/editor/view` và giải phóng bằng `destroy()`. Xem [API trang đọc](../../src/editor/src/view.ts).
+- `createContentView` từ `@wasm-editor/editor/view` vẫn là viewer có core/WASM. CMS chỉ đọc dùng entry nhẹ `@wasm-editor/editor/content`; xem [ranh giới publish/CMS](../integrations/host.md#xuất-bản-và-cms).
 - Giữ tệp giấy phép, thông báo phụ thuộc và mã nguồn tương ứng MPL khi phân phối package. Dự án dùng [Apache-2.0](../../LICENSE).
 
 <a id="sdk-configuration"></a>
@@ -280,6 +281,7 @@ import {
   createEditor, writing, clipboard, templates, languageTools, layout, media, localize,
 } from '@wasm-editor/editor';
 import '@wasm-editor/editor/style.css';
+import '@wasm-editor/editor/wasme-style.css';
 
 function mountConfiguredEditor(element, signal) {
   return createEditor({

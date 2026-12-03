@@ -1,0 +1,82 @@
+.wasme-content {
+  all: initial;
+  --wasme-paper: #fff;
+  --wasme-background: #f5f6f8;
+  --wasme-ink: #20262e;
+  --wasme-muted: #596572;
+  --wasme-border: #d3d9df;
+  --wasme-accent: #235dcc;
+  --wasme-code-keyword: #7634a1;
+  --wasme-code-string: #21663b;
+  --wasme-code-number: #8e4500;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  font: 400 16px/1.65 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--wasme-ink);
+  background: var(--wasme-paper);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-transform: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-shadow: none;
+  -webkit-text-fill-color: currentColor;
+  text-align: start;
+}
+.wasme-content[data-wasme-theme='dark'] {
+  --wasme-paper: #18202a;
+  --wasme-background: #25303d;
+  --wasme-ink: #e6eaf0;
+  --wasme-muted: #b6c2d0;
+  --wasme-border: #526173;
+  --wasme-accent: #9abbff;
+  --wasme-code-keyword: #c792ea;
+  --wasme-code-string: #9bd49d;
+  --wasme-code-number: #ffbd7a;
+}
+.wasme-content[dir='rtl'] { direction: rtl; }
+.wasme-content p { margin: 0 0 16px; min-height: 1lh; }
+.wasme-content > :first-child { margin-block-start: 0; }
+.wasme-content > :last-child { margin-block-end: 0; }
+.wasme-content h1, .wasme-content h2, .wasme-content h3, .wasme-content h4, .wasme-content h5, .wasme-content h6 { line-height: 1.25; margin-block: 1em .5em; font-weight: 700; }
+.wasme-content h1 { font-size: 2em; }
+.wasme-content h2 { font-size: 1.5em; }
+.wasme-content h3 { font-size: 1.17em; }
+.wasme-content h4 { font-size: 1em; }
+.wasme-content h5 { font-size: .83em; }
+.wasme-content h6 { font-size: .67em; }
+.wasme-content ul, .wasme-content ol { margin-block: 1em; padding-inline-start: 40px; }
+.wasme-content img { max-width: 100%; height: auto; vertical-align: middle; }
+.wasme-content table { border-collapse: collapse; width: 100%; }
+.wasme-content th, .wasme-content td { border: 1px solid var(--wasme-border); padding: 8px; min-width: 32px; }
+.wasme-content table[role='presentation'] td { border: 0; }
+.wasme-content caption { text-align: start; font-weight: 600; padding-block: 8px; }
+.wasme-content blockquote { margin-inline: 0; border-inline-start: 4px solid var(--wasme-border); padding-inline-start: 16px; color: var(--wasme-muted); }
+.wasme-content pre { white-space: pre-wrap; background: var(--wasme-background); padding: 16px; border-radius: 4px; }
+.wasme-content code, .wasme-content pre { font-family: monospace; }
+.wasme-content a { color: var(--wasme-accent); text-decoration: underline; }
+.wasme-content [data-style='lead'] { font-size: 1.25em; }
+.wasme-content [data-style='small'] { font-size: .875em; }
+.wasme-content li[data-checked] { list-style-type: none; position: relative; }
+.wasme-content li[data-checked] > input[type='checkbox'] { position: absolute; inset-inline-start: -1.75em; top: .35em; width: 1.1em; height: 1.1em; margin: 0; accent-color: var(--wasme-accent); }
+.wasme-content ol[data-multilevel='true'], .wasme-content ol[data-multilevel='true'] ol { counter-reset: wasme-item; list-style-type: none !important; }
+.wasme-content ol[data-multilevel='true'] li::before { counter-increment: wasme-item; content: counters(wasme-item, '.') '. '; }
+.wasme-content .wasme-code-keyword, .wasme-content .wasme-code-tag { color: var(--wasme-code-keyword); }
+.wasme-content .wasme-code-string { color: var(--wasme-code-string); }
+.wasme-content .wasme-code-number { color: var(--wasme-code-number); }
+.wasme-content .wasme-code-comment { color: var(--wasme-muted); font-style: italic; }
+.wasme-content figure { margin: 16px 0; }
+.wasme-content figcaption { color: var(--wasme-muted); font-size: .875em; }
+.wasme-content .wasme-image { display: inline-block; max-width: 100%; }
+.wasme-content .wasme-media { padding: 16px; border: 1px solid var(--wasme-border); border-radius: 4px; background: var(--wasme-background); white-space: normal; }
+.wasme-content .wasme-media button { min-height: 44px; padding: 8px 16px; font: inherit; }
+.wasme-content .wasme-media audio, .wasme-content .wasme-media video, .wasme-content .wasme-media iframe { display: block; width: 100%; max-width: 100%; border: 0; }
+.wasme-content .wasme-media iframe { aspect-ratio: 16 / 9; }
+/* 編集 sentinel を公開せず、末尾改行と空の code に同じ行 box を確保する。 */
+/* Giữ cùng line box cho code rỗng và newline cuối mà không xuất sentinel chỉnh sửa. */
+.wasme-content pre:not(:has(br))::after { content: '\200b'; }

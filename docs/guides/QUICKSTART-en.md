@@ -200,7 +200,7 @@ pnpm build:wasm
 pnpm build:packages
 mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
 ```
 
 The dependency fetch needs the network. The Wasm build uses Cargo offline after that fetch. Build Wasm before packages; the [package builder](../../src/tools/build/packages.mjs) rejects stale Wasm evidence. The tarball name follows the [editor package manifest](../../src/editor/package.json).
@@ -219,6 +219,8 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory "$HTML_DEMO"
 Open <http://127.0.0.1:4180/> in your browser, including from Windows when using WSL2. Use HTTP, not `file://`. Keep the terminal running. Press `Ctrl+C` to stop the server.
 
 Click the document and type. The default editor is editable and uses its default toolbar without JSON changes. Click **Xuất HTML** (Export HTML) to put `getHTML()` output into the textarea. The [example entry](../../src/examples/html/main.js) does not save it to a server; reloading does not restore your edits. Your application must supply persistence.
+
+The example loads separate UI (`editor.css`) and content (`wasme-style.css`) stylesheets. For CMS publication, use `await editor.getPublishedHTML()` rather than interchange `getHTML()`; the backend validates and stores the canonical fragment, not the Shadow DOM shell or CSS. Read the [publication/CMS boundary](../integrations/host.md#xuất-bản-và-cms) before integrating. The `./view` viewer still needs WASM; the `./content` reader adapter does not.
 
 Python's [HTTP server](https://docs.python.org/3/library/http.server.html#command-line-interface) is for local development, not production hosting.
 

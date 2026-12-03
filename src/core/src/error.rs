@@ -28,6 +28,12 @@ pub enum EditorError {
     /// Markdown の制約違反を交換形式の問題として報告する。
     /// Báo vi phạm ràng buộc Markdown như lỗi định dạng trao đổi.
     InvalidMarkdown,
+    /// 公開用の文法違反を黙って除去せず、呼び出し側に拒否を伝える。
+    /// Báo từ chối cho bên gọi thay vì âm thầm loại bỏ vi phạm ngữ pháp xuất bản.
+    PublishUnsafeHtml,
+    /// 管理画面の URL を推測せず、公開 URL の基準を明示させる。
+    /// Yêu cầu chỉ rõ cơ sở URL xuất bản thay vì đoán URL trang quản trị.
+    PublishBaseUrlRequired,
     /// 古い座標を新しい文書へ適用せず、呼び出し側に再同期を求める。
     /// Yêu cầu bên gọi đồng bộ lại thay vì áp tọa độ cũ lên tài liệu mới.
     StaleRevision,
@@ -62,6 +68,8 @@ impl EditorError {
             Self::InvalidTransaction => "INVALID_TRANSACTION",
             Self::InvalidSnapshot => "INVALID_SNAPSHOT",
             Self::InvalidMarkdown => "INVALID_MARKDOWN",
+            Self::PublishUnsafeHtml => "PUBLISH_UNSAFE_HTML",
+            Self::PublishBaseUrlRequired => "PUBLISH_BASE_URL_REQUIRED",
             Self::StaleRevision => "STALE_REVISION",
             Self::QuotaExceeded => "QUOTA_EXCEEDED",
             Self::ReadOnly => "READ_ONLY",

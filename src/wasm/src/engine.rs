@@ -111,6 +111,9 @@ impl Engine {
         let output = interchange::export_html(&self.state)?;
         Ok(output::json(&output::Export { content: &output.content, diagnostics: output::Diagnostics(&output.diagnostics) }))
     }
+    pub(crate) fn normalize_published_html(&self, html: &str) -> Result<String> {
+        wasm_editor_core::publication::normalize(self.state.schema(), html, self.state.limits())
+    }
     pub(crate) fn markdown(&self) -> Result<String> {
         let output = interchange::export_markdown(&self.state)?;
         Ok(output::json(&output::Export { content: &output.content, diagnostics: output::Diagnostics(&output.diagnostics) }))

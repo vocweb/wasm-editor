@@ -1,5 +1,6 @@
 import { createEditor } from '@wasm-editor/editor';
 import '@wasm-editor/editor/style.css';
+import '@wasm-editor/editor/wasme-style.css';
 import { guidePlugin } from './guide-plugin.mts';
 
 const status = document.querySelector('#status'), roundtrip = document.querySelector('#roundtrip'), destroy = document.querySelector('#destroy');

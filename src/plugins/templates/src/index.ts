@@ -1,5 +1,5 @@
 import type { Editor } from '../../../browser/src/editor';
-import type { CommandContext, CommandState, Diagnostic, ExportContent, NodeRecord, Plugin, Result, Step } from '../../../browser/src/api/types';
+import type { CommandContext, CommandState, Diagnostic, ExportContent, NodeRecord, Plugin, Result, StaticNodeView, Step } from '../../../browser/src/api/types';
 import { failure, success } from '../../../browser/src/api/types';
 import { mountTemplates } from './ui';
 
@@ -36,6 +36,10 @@ interface MergeField { readonly path: readonly number[]; readonly key: string; r
 const validValue = (value: unknown): value is string => typeof value === 'string' && !value.includes('\0') && new TextEncoder().encode(value).length <= 1_048_576;
 const escape = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\r', '&#13;').replaceAll('\n', '&#10;').replaceAll('\t', '&#9;');
 const missing = (key: string): Diagnostic => ({ code: 'MERGE_VALUE_MISSING', message: `No value supplied for merge field: ${key}` });
+const mergeFieldView: StaticNodeView = (element, record) => {
+  element.textContent = typeof record.attributes.value === 'string' ? record.attributes.value : `{{${record.attributes.key}}}`;
+  element.setAttribute('aria-label', `Merge field ${record.attributes.key}`);
+};
 
 // フィールドだけを読み取り、複製された文書を編集用の状態にしない。
 // Chỉ đọc các trường, không biến bản sao tài liệu thành trạng thái dùng để chỉnh sửa.
@@ -144,5 +148,5 @@ export function templates(options: TemplatesOptions = {}): Plugin {
       }
       return success({ steps }, diagnostics);
     } },
-  }, nodeViews: { merge_field(element, record) { element.textContent = typeof record.attributes.value === 'string' ? record.attributes.value : `{{${record.attributes.key}}}`; element.setAttribute('aria-label', `Merge field ${record.attributes.key}`); } }, setup: editor => mountTemplates(editor, catalog, options.values) };
+  }, nodeViews: { merge_field: mergeFieldView }, staticNodeViews: { merge_field: mergeFieldView }, setup: editor => mountTemplates(editor, catalog, options.values) };
 }

@@ -54,14 +54,14 @@ mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
 
 export EDITOR_REPO="$PWD"
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
 ```
 
 Keep these variables in the same terminal for the integration commands below.
 
 - `src/wasm/pkg/` contains the Wasm binary and generated bindings.
 - `src/editor/dist/` contains JavaScript, CSS, type declarations, Wasm, and license files.
-- `src/tests/artifacts/package/wasm-editor-editor-0.1.0.tgz` is the package to install in another project.
+- `src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz` is the package to install in another project.
 
 After changing source files, run `build:wasm` before `build:packages`. The [package build](../../src/tools/build/packages.mjs) rejects stale Wasm artifacts. Keep the generated bindings unchanged. The [package manifest](../../src/editor/package.json) owns package exports and the tarball version.
 
@@ -109,6 +109,7 @@ Add this code to the client entry, after the page elements are available:
 ```js
 import { createEditor } from '@wasm-editor/editor';
 import '@wasm-editor/editor/style.css';
+import '@wasm-editor/editor/wasme-style.css';
 
 const button = document.querySelector('#export');
 const output = document.querySelector('#output');
@@ -166,7 +167,7 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory "$HTML_DEMO"
 
 Open `http://127.0.0.1:4180/`. Press `Ctrl+C` to stop the server. Use HTTP(S), not `file://`.
 
-For an existing static site, copy the complete `src/editor/dist/` directory into its public assets. Load `editor.js` with a module script and `editor.css` with a stylesheet link. Keep `wasm/` and all JavaScript chunks in their original relative locations. The [HTML example](../../src/examples/html/) shows the direct import paths.
+For an existing static site, copy the complete `src/editor/dist/` directory into its public assets. Load `editor.js` with a module script, `editor.css` for UI and `wasme-style.css` for content with separate stylesheet links. Keep `wasm/` and all JavaScript chunks in their original relative locations. The [HTML example](../../src/examples/html/) shows the direct import paths.
 
 ## 6. PHP, React, and Vue
 
@@ -216,12 +217,12 @@ Open `http://127.0.0.1:4183/`. The [Vue component](../../src/examples/vue/App.vu
 - Serve `.js` as JavaScript, `.css` as `text/css`, and `.wasm` as `application/wasm`. Missing asset URLs must not return the application's HTML fallback.
 - Preserve relative asset paths, including when deploying under a subdirectory. A bundler must emit the package's Wasm asset.
 - Allow the required script, stylesheet, and asset origins in your CSP. Wasm compilation may require `'wasm-unsafe-eval'` in `script-src`. The [HTML example](../../src/examples/html/index.html) has a same-origin CSP with separate script and CSS files.
-- Import `@wasm-editor/editor/style.css` once when using a bundler. For static hosting, include `editor.css` with a stylesheet link.
+- Editors load both `@wasm-editor/editor/style.css` and `@wasm-editor/editor/wasme-style.css`; the first contains UI styles, not an alias. CMS readers load the same version of `wasme-style.css` inside each shadow root, without editor UI CSS.
 - Toolbar buttons use locally bundled Font Awesome Free SVG icons, accessible labels, and hover/focus tooltips. More tools shows icons with text labels. No Font Awesome CDN or webfont is required; retain the Fonticons attribution and CC BY 4.0/MIT notices in `dist/THIRD-PARTY-NOTICES.txt`. The [package build](../../src/tools/build/packages.mjs) owns these notices.
 - To customize the SDK's default toolbar, edit the source JSON and rebuild using the [profile guide](profiles/PROFILE-en.md). Explicit `toolbar` arrays and `false` opt out of JSON row placement; direct browser factories do not load the SDK profile.
 - The application owns form submission, storage, authentication, and server-side validation. Keep service secrets out of browser code.
 - Asset management, document import, proofing, and mentions are optional plugins. Configure their adapters only when needed. Your application tests the real services; see the [host integration guide](../integrations/host.md).
-- For a separate reading view, use `createContentView` from `@wasm-editor/editor/view` and release it with `destroy()`. See the [viewer API](../../src/editor/src/view.ts).
+- `createContentView` from `@wasm-editor/editor/view` remains a core/WASM viewer. CMS readers use the independent `@wasm-editor/editor/content` entry; see the [publication/CMS trust boundary](../integrations/host.md#xuất-bản-và-cms).
 - Keep the package's license files, dependency notices, and corresponding MPL sources when distributing it. The project uses [Apache-2.0](../../LICENSE).
 
 <a id="sdk-configuration"></a>
@@ -280,6 +281,7 @@ import {
   createEditor, writing, clipboard, templates, languageTools, layout, media, localize,
 } from '@wasm-editor/editor';
 import '@wasm-editor/editor/style.css';
+import '@wasm-editor/editor/wasme-style.css';
 
 function mountConfiguredEditor(element, signal) {
   return createEditor({
