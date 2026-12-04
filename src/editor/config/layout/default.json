@@ -13,11 +13,36 @@
       ["textColor", "backgroundColor", "highlight"],
       ["superscript", "subscript", "inlineCode"],
       ["alignment", "lineHeight"],
-      ["bulletList", "orderedList", "taskList"],
+      ["bulletList", "orderedList", "taskList",
+        {
+          "id": "listTools",
+          "label": "List group",
+          "icon": "bulletList",
+          "items": [
+            "multilevelList", "listStyle", "listStart", "listReversed", "listContinue",
+            "listRestart", "toggleTask", "listIndent", "listOutdent"
+          ]
+        }
+      ],
       ["outdent", "indent"]
     ],
     [
-      ["link", "insertImage", "insertTable", "insertEmbed"],
+      ["link", "insertImage", "insertTable",
+        {
+          "id": "tableTools",
+          "label": "Table group",
+          "icon": "insertTable",
+          "items": [
+            "addRowBefore", "addRowAfter", "addColumnBefore", "addColumnAfter", "deleteRow", "deleteColumn",
+            "selectRow", "selectColumn", "selectTable", "mergeCells", "splitCells", "headerRow", "headerColumn",
+            "headerScope", "tableCaption", "tableLayout", "tableAlign", "cellAlign", "cellVerticalAlign",
+            "tableWidth", "tableHeight", "cellWidth", "cellHeight", "columnWidth", "tableBorderWidth",
+            "cellBorderWidth", "tableBorderStyle", "cellBorderStyle", "tableBorderColor", "cellBorderColor",
+            "tableBackground", "cellBackground"
+          ]
+        },
+        "insertEmbed"
+      ],
       ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
       ["search", "sourceEdit"],
       ["fullViewport"]

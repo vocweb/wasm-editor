@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SDK isolation source fixture</title><link rel="stylesheet" href="./host.css"></head>
+<body>
+  <section id="host-controls"><label for="output">Host output</label><textarea id="output">Host-owned output must remain untouched</textarea><button id="host-button" type="button">Host button</button><dialog id="host-dialog">Host dialog</dialog><div id="editor">Host editor identity</div></section>
+  <span id="medium-probe">User-agent medium probe</span>
+  <main id="instances"></main>
+  <script type="module" src="./browser.ts"></script>
+</body>
+</html>

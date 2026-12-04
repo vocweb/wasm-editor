@@ -38,8 +38,8 @@ function at(root: HTMLElement, path: readonly number[]): HTMLElement | null {
   return node;
 }
 export function mountStatistics(editor: Editor): () => void {
-  const output = editor.element.ownerDocument.createElement('output'); output.className = 'we-statistics'; output.setAttribute('aria-label', 'Document statistics');
-  editor.element.querySelector<HTMLElement>(':scope > .we-statusbar')!.append(output);
+  const output = editor.element.ownerDocument.createElement('output'); output.className = 'wasme-statistics'; output.setAttribute('aria-label', 'Document statistics');
+  editor.ui.querySelector<HTMLElement>(':scope > .wasme-statusbar')!.append(output);
   const cache = new Map<HTMLElement, TextStatistics>(), dirty = new Set<HTMLElement>();
   let all = true, frame = 0, words = 0, characters = 0;
   const refresh = () => {

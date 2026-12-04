@@ -1,15 +1,18 @@
 import { expect, test } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import type { Page } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 async function html(page: Page): Promise<string> {
   return page.evaluate(() => { const result = window.acceptance.editor.getHTML(); if (!result.ok) throw new Error(result.error.code); return result.value.content; });
 }
 async function select(page: Page, anchor: number[], anchorOffset: number, head = anchor, headOffset = anchorOffset): Promise<void> {
   await page.evaluate(({ anchor, anchorOffset, head, headOffset }) => {
-    const element = document.querySelector<HTMLElement>('.we-surface[role=textbox]')!;
+    const element = window.acceptance.editor.surface;
     element.focus();
     const leaf = (path: number[]) => { let node = element.firstElementChild!; for (const index of path) node = node.children[index]!; const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT); return walk.nextNode()!; };
-    document.getSelection()!.setBaseAndExtent(leaf(anchor), anchorOffset, leaf(head), headOffset);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(leaf(anchor), anchorOffset, leaf(head), headOffset);
   }, { anchor, anchorOffset, head, headOffset });
 }
 
@@ -24,7 +27,7 @@ test('typing, Unicode deletion and undo keep untouched DOM and export committed 
   const untouched = await page.locator('[data-we-node=paragraph]').nth(1).elementHandle();
   await page.keyboard.insertText('👩‍💻');
   expect(await html(page)).toBe('<p>👩‍💻Hello</p><p>Untouched</p>');
-  expect(await untouched!.evaluate(node => node === document.querySelectorAll('[role=textbox] [data-we-node=paragraph]')[1])).toBe(true);
+  expect(await untouched!.evaluate(node => node === window.acceptance.editor.surface.querySelectorAll('[data-we-node=paragraph]')[1])).toBe(true);
   await page.keyboard.press('Backspace');
   expect(await html(page)).toBe('<p>Hello</p><p>Untouched</p>');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -72,7 +75,7 @@ test('synthetic composition commits once, rejects busy host writes and restores 
   await page.evaluate(() => window.acceptance.editor.setHTML('<p>a</p>'));
   await select(page, [0, 0], 1);
   const result = await page.evaluate(() => {
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
     surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
     const busy = window.acceptance.editor.setHTML('<p>wrong</p>');
     const text = surface.querySelector('[data-we-node=text]')!.firstChild!;
@@ -92,7 +95,7 @@ test('synthetic composition commits once, rejects busy host writes and restores 
   await page.evaluate(() => window.acceptance.editor.setHTML('<p data-protected="true">locked</p>'));
   await select(page, [0, 0], 1);
   await page.evaluate(() => {
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
     surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
     surface.querySelector('[data-we-node=text]')!.firstChild!.textContent = 'tampered';
     surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'tampered' }));
@@ -145,7 +148,7 @@ test('post-commit render failure recovers from core, and unrecoverable views sto
   await page.evaluate(() => window.acceptance.editor.setHTML('<p>a</p>'));
   await select(page, [0, 0], 1);
   const recovered = await page.evaluate(() => {
-    const text = document.querySelector('[role=textbox] [data-we-node=text]')!.firstChild as Text;
+    const text = window.acceptance.editor.surface.querySelector('[data-we-node=text]')!.firstChild as Text;
     text.replaceData = () => { throw new Error('injected-render-failure'); };
     const state = window.acceptance.editor.getSelection();
     if (!state.ok) throw new Error(state.error.code);
@@ -155,7 +158,7 @@ test('post-commit render failure recovers from core, and unrecoverable views sto
   expect(await html(page)).toBe('<p>ab</p>');
   await expect(page.getByRole('textbox')).toHaveText('ab');
   const failed = await page.evaluate(() => {
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
     const text = surface.querySelector('[data-we-node=text]')!.firstChild as Text;
     text.replaceData = () => { throw new Error('injected-render-failure'); };
     surface.replaceChildren = () => { throw new Error('injected-recovery-failure'); };
@@ -177,9 +180,9 @@ test('pending native input blocks host writes and applies only to its captured r
   const result = await page.evaluate(() => {
     const editor = window.acceptance.editor;
     editor.setHTML('<p>old</p>');
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
     const text = surface.querySelector('[data-we-node=text]')!.firstChild!;
-    document.getSelection()!.setBaseAndExtent(text, 3, text, 3);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 3, text, 3);
     surface.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: 'X' }));
     text.textContent = 'oldX';
     const busy = editor.setHTML('<p>new</p>');
@@ -203,9 +206,10 @@ test('composition keeps the original side of atom and mark boundaries', async ({
     const output = await page.evaluate(({ initial }) => {
       const editor = window.acceptance.editor;
       editor.setHTML(initial!);
-      const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+      const surface = window.acceptance.editor.surface;
+      surface.focus();
       const text = surface.querySelectorAll('[data-we-node=text]')[1]!.firstChild!;
-      document.getSelection()!.setBaseAndExtent(text, 0, text, 0);
+      window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 0, text, 0);
       surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
       text.textContent = 'Xb';
       surface.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'X' }));
@@ -221,9 +225,10 @@ test('composition replacement across paragraphs does not duplicate the removed s
   const output = await page.evaluate(() => {
     const editor = window.acceptance.editor;
     editor.setHTML('<p>ab</p><p>cd</p>');
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
+    surface.focus();
     const leaves = surface.querySelectorAll('[data-we-node=text]');
-    document.getSelection()!.setBaseAndExtent(leaves[0]!.firstChild!, 1, leaves[1]!.firstChild!, 1);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(leaves[0]!.firstChild!, 1, leaves[1]!.firstChild!, 1);
     surface.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
     const paragraphs = surface.querySelectorAll('p');
     paragraphs[0]!.textContent = 'aXd'; paragraphs[1]!.remove();
@@ -239,15 +244,16 @@ test('undo restores a caret moved in the same event turn and replacement uses th
   const result = await page.evaluate(() => {
     const editor = window.acceptance.editor;
     editor.setHTML('<p>abc</p>');
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
+    const surface = window.acceptance.editor.surface;
+    surface.focus();
     let text = surface.querySelector('[data-we-node=text]')!.firstChild!;
-    document.getSelection()!.setBaseAndExtent(text, 3, text, 3);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 3, text, 3);
     surface.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'X' }));
     editor.undo();
     const restored = editor.getSelection();
     editor.setHTML('<p>teh </p>');
     text = surface.querySelector('[data-we-node=text]')!.firstChild!;
-    document.getSelection()!.setBaseAndExtent(text, 4, text, 4);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 4, text, 4);
     const event = new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertReplacementText', data: 'the' });
     Object.defineProperty(event, 'getTargetRanges', { value: () => [new StaticRange({ startContainer: text, startOffset: 0, endContainer: text, endOffset: 3 })] });
     surface.dispatchEvent(event);
@@ -264,8 +270,9 @@ test('undo restores a caret moved in the same event turn and replacement uses th
 test('surface-end selection skips empty table rows covered by rowspan', async ({ page }) => {
   await page.evaluate(() => {
     window.acceptance.editor.setHTML('<table><tr><td rowspan=\"2\"><p>A</p></td></tr><tr></tr></table>');
-    const surface = document.querySelector<HTMLElement>('[role=textbox]')!;
-    document.getSelection()!.setBaseAndExtent(surface, 0, surface, 1);
+    const surface = window.acceptance.editor.surface;
+    surface.focus();
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(surface, 0, surface, 1);
   });
   await expect.poll(() => page.evaluate(() => {
     const result = window.acceptance.editor.getSelection();

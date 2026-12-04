@@ -151,7 +151,7 @@ test('closing the asset dialog preserves selection aborts work and respects read
   const captured = await page.evaluate(() => window.acceptance.editor.getSelection());
   await page.getByLabel('Upload asset', { exact: true }).setInputFiles({ name: 'upload.png', mimeType: 'image/png', buffer: Buffer.from('fixture only') });
   await page.getByRole('dialog', { name: 'Asset manager' }).getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.locator('#editor .we-more-tools > summary')).toBeFocused();
+  await expect(page.locator('#editor .wasme-more-tools > summary')).toBeFocused();
   expect(await page.evaluate(() => window.assetBoundary.aborts)).toBe(1);
   const restored = await page.evaluate(() => window.acceptance.editor.getSelection());
   expect(restored.ok && restored.value.selection).toEqual(captured.ok && captured.value.selection);

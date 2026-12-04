@@ -1,8 +1,7 @@
 import { colorPalette, normalizeColorValue } from './color-palette';
-import './color-picker.css';
+import { uniqueUIId } from '../dom-context';
 
 const colorNames = new Map(colorPalette.map(color => [color.value, color.name]));
-let pickerId = 0;
 
 // 色の選択を dialog の確定から分離し、検索や初期 focus で文書を変更しない。
 // Tách chọn màu khỏi xác nhận dialog để tìm kiếm và focus ban đầu không thay đổi tài liệu.
@@ -12,20 +11,21 @@ export function createColorPicker(
   initialValue: string,
   label: string,
   signal: AbortSignal,
-): { element: HTMLElement; readonly value: string; focus(): void } {
-  const id = `we-color-picker-${++pickerId}`;
-  const element = document.createElement('div'); element.className = 'we-color-picker';
+  root: Document | ShadowRoot,
+): { element: HTMLElement; readonly value: string; focus(): void; refreshIds(): void } {
+  let id = uniqueUIId(root, 'color-picker', ['-status', '-list', '-hint', ...options.map((_, index) => `-option-${index}`)]);
+  const element = document.createElement('div'); element.className = 'wasme-color-picker';
   const searchLabel = document.createElement('label'); searchLabel.textContent = 'Search colors by name or hex';
   const search = document.createElement('input'); search.type = 'search'; search.autocomplete = 'off';
-  search.className = 'we-color-search'; search.setAttribute('aria-label', `Search ${label} by name or hex`);
+  search.className = 'wasme-color-search'; search.setAttribute('aria-label', `Search ${label} by name or hex`);
   searchLabel.append(search);
-  const status = document.createElement('p'); status.id = `${id}-status`; status.className = 'we-color-status';
+  const status = document.createElement('p'); status.id = `${id}-status`; status.className = 'wasme-color-status';
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true');
-  const list = document.createElement('div'); list.id = `${id}-list`; list.className = 'we-color-list';
+  const list = document.createElement('div'); list.id = `${id}-list`; list.className = 'wasme-color-list';
   list.tabIndex = 0; list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label);
   list.setAttribute('aria-describedby', status.id);
   search.setAttribute('aria-controls', list.id);
-  const hint = document.createElement('p'); hint.id = `${id}-hint`; hint.className = 'we-color-hint';
+  const hint = document.createElement('p'); hint.id = `${id}-hint`; hint.className = 'wasme-color-hint';
   hint.textContent = 'Use arrow keys to choose a color. Apply confirms; Cancel keeps the current color.';
   list.setAttribute('aria-describedby', `${status.id} ${hint.id}`);
   let value = normalizeColorValue(initialValue);
@@ -35,18 +35,18 @@ export function createColorPicker(
     const name = transparent ? 'Transparent' : colorNames.get(normalized) ?? option;
     const hex = transparent ? '#00000000' : normalized.toUpperCase();
     const row = document.createElement('div'); row.id = `${id}-option-${index}`;
-    row.className = 'we-color-option'; row.setAttribute('role', 'option');
+    row.className = 'wasme-color-option'; row.setAttribute('role', 'option');
     row.setAttribute('aria-label', `${name} (${hex})`); row.setAttribute('aria-selected', String(normalized === value));
     row.dataset.colorIndex = String(index);
-    const swatch = document.createElement('span'); swatch.className = 'we-color-swatch';
+    const swatch = document.createElement('span'); swatch.className = 'wasme-color-swatch';
     swatch.setAttribute('aria-hidden', 'true');
-    if (transparent) swatch.classList.add('we-color-swatch-transparent');
+    if (transparent) swatch.classList.add('wasme-color-swatch-transparent');
     else swatch.style.backgroundColor = normalized;
-    const text = document.createElement('span'); text.className = 'we-color-text';
+    const text = document.createElement('span'); text.className = 'wasme-color-text';
     const title = document.createElement('span'); title.textContent = name;
-    const code = document.createElement('span'); code.className = 'we-color-hex'; code.textContent = ` (${hex})`;
+    const code = document.createElement('span'); code.className = 'wasme-color-hex'; code.textContent = ` (${hex})`;
     text.append(title, code);
-    const selected = document.createElement('span'); selected.className = 'we-color-check';
+    const selected = document.createElement('span'); selected.className = 'wasme-color-check';
     selected.setAttribute('aria-hidden', 'true'); selected.textContent = '✓';
     row.append(swatch, text, selected); list.append(row);
     return { row, value: normalized, query: `${name} ${hex} ${option}`.toLowerCase() };
@@ -63,7 +63,7 @@ export function createColorPicker(
   }
 
   function updateActive(): void {
-    for (const entry of rows) entry.row.classList.toggle('we-color-active', entry === active);
+    for (const entry of rows) entry.row.classList.toggle('wasme-color-active', entry === active);
     if (active) list.setAttribute('aria-activedescendant', active.row.id);
     else list.removeAttribute('aria-activedescendant');
   }
@@ -121,8 +121,23 @@ export function createColorPicker(
   list.addEventListener('focus', revealActive, { signal });
   updateActive(); status.textContent = `${rows.length} colors`;
   element.append(searchLabel, status, list, hint);
+  const parts = new Set<HTMLElement>([status, list, hint, ...rows.map(entry => entry.row)]);
+  let ids = new Set(Array.from(parts, part => part.id));
+  const refreshIds = () => {
+    let collision = false;
+    for (const node of root.querySelectorAll<HTMLElement>('[id]')) if (!parts.has(node) && ids.has(node.id)) { collision = true; break; }
+    if (!collision) return;
+    id = uniqueUIId(root, 'color-picker', ['-status', '-list', '-hint', ...rows.map((_, index) => `-option-${index}`)]);
+    status.id = `${id}-status`; list.id = `${id}-list`; hint.id = `${id}-hint`;
+    rows.forEach((entry, index) => { entry.row.id = `${id}-option-${index}`; });
+    search.setAttribute('aria-controls', list.id);
+    list.setAttribute('aria-describedby', `${status.id} ${hint.id}`);
+    ids = new Set(Array.from(parts, part => part.id));
+    updateActive();
+  };
   return {
     element,
+    refreshIds,
     get value() { return value; },
     focus() { list.focus({ preventScroll: true }); revealActive(); },
   };

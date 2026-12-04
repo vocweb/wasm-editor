@@ -45,10 +45,11 @@ yarn.lock
 # semantic-release
 .nyc_output
 
-# env files (can opt-in for committing if needed)
+# 実際の環境値を公開せず、値を伏せたサンプルだけを共有する。
+# Chỉ chia sẻ mẫu đã bỏ giá trị nhạy cảm, không công khai cấu hình môi trường thật.
 .env*
-!.env.dev
 !.env.example
+!.env.*.example
 
 # vercel
 .vercel
@@ -104,3 +105,47 @@ firebase-debug.log
 /target/
 /src/wasm/pkg/
 /src/tests/artifacts/
+
+# 認証情報と秘密鍵は、開発用であってもリポジトリに含めない。
+# Không đưa thông tin xác thực và khóa riêng vào repository, kể cả khi dùng để phát triển.
+.envrc
+.npmrc
+.netrc
+.pypirc
+.git-credentials
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+service-account*.json
+serviceAccount*.json
+.aws/
+.ssh/
+
+# ローカルのエージェント設定には、接続先や認証情報が含まれ得る。
+# Cấu hình agent cục bộ có thể chứa địa chỉ kết nối hoặc thông tin xác thực.
+/.codex/
+/.gemini/
+/.gstack/
+.mcp.json
+.mcp.local.json
+.claude/.mcp.json
+.claude/settings.local.json
+.claude/projects/
+.claude/worktrees/
+
+# ブラウザーの状態と診断記録には、セッションや編集内容が残る。
+# Trạng thái trình duyệt và bản ghi chẩn đoán có thể lưu phiên đăng nhập hoặc nội dung soạn thảo.
+**/playwright/.auth/
+storage-state*.json
+storageState*.json
+playwright-report/
+test-results/
+blob-report/
+*.har
+*.log
+*.heapsnapshot
+*.cpuprofile

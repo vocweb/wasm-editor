@@ -1,8 +1,6 @@
 <script setup>
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { createEditor } from '@wasm-editor/editor';
-import '@wasm-editor/editor/style.css';
-import '@wasm-editor/editor/wasme-style.css';
 
 const element = ref(null);
 const status = ref('Đang tải trình soạn thảo...');

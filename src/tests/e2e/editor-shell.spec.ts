@@ -1,8 +1,11 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import { fileURLToPath } from 'node:url';
 import type * as LanguagePlugin from '../../plugins/localization/src/index';
 import { localize } from '../../plugins/localize/src/index';
 import { revealTool } from '../helpers/toolbar';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 const surface = (page: import('@playwright/test').Page) => page.getByRole('textbox', { name: 'Document editor', exact: true });
 
@@ -20,8 +23,8 @@ test('editing content uses the available width with compact outer spacing at eve
     expect(bounds.top).toBeCloseTo(8, 0);
     expect(bounds.firstMargin).toBe('0px'); expect(bounds.lastMargin).toBe('0px');
     expect(bounds.overflow).toBe(false);
-    await expect(page.locator('#editor > .we-outline')).toBeHidden();
-    await expect(page.locator('#editor > .we-minimap')).toBeHidden();
+    await expect(page.locator('#editor .wasme-editor > .wasme-outline')).toBeHidden();
+    await expect(page.locator('#editor .wasme-editor > .wasme-minimap')).toBeHidden();
   }
 });
 
@@ -36,10 +39,10 @@ test('basic full viewport preserves selection keyboard focus and host layout on 
   });
   const expand = page.getByRole('button', { name: 'Expand editor', exact: true, includeHidden: true });
   await revealTool(expand); await expand.click(); await expect(expand).toHaveAttribute('aria-pressed', 'true'); await expect(surface(page)).toBeFocused();
-  await expect(page.locator('#editor')).toHaveClass(/we-full-viewport/);
+  await expect(page.locator('#editor .wasme-editor')).toHaveClass(/wasme-full-viewport/);
   const contrasts = await expand.evaluate(element => {
     const luminance = (color: string) => color.match(/\d+(?:\.\d+)?/g)!.slice(0, 3).map(value => { const channel = Number(value) / 255; return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4; }).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index]!, 0);
-    return [element, element.closest('.we-editor')!.querySelector('.we-surface')!].map(target => {
+    return [element, element.closest('.wasme-editor')!.querySelector('.wasme-surface')!].map(target => {
       let background = target;
       while (getComputedStyle(background).backgroundColor === 'rgba(0, 0, 0, 0)') background = background.parentElement!;
       const a = luminance(getComputedStyle(target).color), b = luminance(getComputedStyle(background).backgroundColor);
@@ -54,7 +57,7 @@ test('basic full viewport preserves selection keyboard focus and host layout on 
   expect(after.html).toEqual(before.html); expect(after.className).toBe(before.className); expect(after.overflow).toBe(false);
   await surface(page).press('Tab'); await expect(surface(page)).not.toBeFocused(); await page.keyboard.press('Shift+Tab'); await expect(surface(page)).toBeFocused();
   await expect(surface(page)).toHaveCSS('outline-style', 'none');
-  await expect(page.locator('#editor')).toHaveCSS('border-color', await surface(page).evaluate(element => getComputedStyle(element).caretColor));
+  await expect(page.locator('#editor .wasme-editor')).toHaveCSS('border-color', await surface(page).evaluate(element => getComputedStyle(element).caretColor));
 });
 
 test('one editor focus frame encloses the toolbar and excludes dialogs and other instances', async ({ page }) => {
@@ -66,7 +69,7 @@ test('one editor focus frame encloses the toolbar and excludes dialogs and other
     const result = await window.acceptance.createEditor({ element, html: '<p>Second instance</p>', label: 'Second document editor' });
     if (!result.ok) throw new Error(result.error.code);
   });
-  const root = page.locator('#editor'), secondary = page.locator('#focus-isolation-editor');
+  const root = page.locator('#editor .wasme-editor'), secondary = page.locator('#focus-isolation-editor .wasme-editor');
   const host = page.getByRole('button', { name: 'Host focus target', exact: true });
   const frame = (element: Locator) => element.evaluate(target => {
     const style = getComputedStyle(target);
@@ -82,7 +85,7 @@ test('one editor focus frame encloses the toolbar and excludes dialogs and other
   expect(active.shadow).toMatch(/0px 0px 0px [1-9]\d*(?:\.\d+)?px/);
   expect(active).not.toEqual(inactive);
   expect(await root.evaluate(element => {
-    const frame = element.getBoundingClientRect(), toolbar = element.querySelector(':scope > .we-toolbar')!.getBoundingClientRect();
+    const frame = element.getBoundingClientRect(), toolbar = element.querySelector(':scope > .wasme-toolbar')!.getBoundingClientRect();
     return toolbar.left >= frame.left && toolbar.top >= frame.top && toolbar.right <= frame.right && toolbar.bottom <= frame.bottom;
   })).toBe(true);
   await expect.poll(() => frame(secondary)).toEqual(secondaryInactive);
@@ -181,7 +184,7 @@ test('localized icon tooltips stay inside a narrow viewport', async ({ page }) =
   await page.keyboard.press('Escape'); await expect(tooltip).toBeHidden();
 });
 
-test('More tools exposes labelled icons and applies a command to the retained selection', async ({ page }) => {
+test('More tools exposes icon-only tools with accessible names and tooltips and applies a command to the retained selection', async ({ page }) => {
   await page.goto('/?html=%3Cp%3EHello%20world%3C%2Fp%3E'); await expect(surface(page)).toBeVisible();
   const selection = await page.evaluate(() => {
     const editor = window.acceptance.editor, current = editor.getSelection();
@@ -192,17 +195,22 @@ test('More tools exposes labelled icons and applies a command to the retained se
     return editor.getSelection();
   });
   const toolbar = page.getByRole('toolbar', { name: 'Editor tools', exact: true });
-  const more = toolbar.locator('summary');
+  const more = toolbar.locator('.wasme-more-tools > summary');
   await expect(more).toHaveAccessibleName('More tools'); await more.click();
   const heading = toolbar.getByRole('button', { name: 'Heading 4', exact: true });
   await expect(heading).toBeVisible();
-  await expect(heading.locator('.we-tool-label')).toHaveText('Heading 4');
+  await expect(heading).toHaveAccessibleName('Heading 4');
+  await expect(heading).toHaveAttribute('aria-label', 'Heading 4'); await expect(heading).toHaveAttribute('data-tooltip', 'Heading 4');
   await expect(heading.locator('svg[data-icon] path').first()).toHaveAttribute('d', /^M.{20,}/);
+  expect(await heading.evaluate(element => (element as HTMLElement).innerText.trim())).toBe('');
+  const tooltip = toolbar.getByRole('tooltip', { includeHidden: true });
+  await heading.hover(); await expect(tooltip).toBeVisible(); await expect(tooltip).toHaveText('Heading 4');
+  await expect(heading).toHaveAttribute('aria-describedby', (await tooltip.getAttribute('id'))!);
   await heading.click();
   await expect(heading).toBeHidden(); await expect(surface(page)).toBeFocused();
   await expect(surface(page).locator('h4')).toHaveText('Hello world');
   await expect(surface(page)).toHaveText('Hello world');
-  expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('world');
+  expect(await page.evaluate(() => window.editorDom.selection(window.acceptance.editor.surface)?.toString())).toBe('world');
   const undo = toolbar.getByRole('button', { name: 'Undo', exact: true, includeHidden: true });
   await revealTool(undo); await undo.click();
   await expect(surface(page).locator('h4')).toHaveCount(0);
@@ -227,7 +235,7 @@ test('favicon is served and Outline navigation has a touch-sized target', async 
   const bounds = await chapter.boundingBox();
   expect(bounds!.width).toBeGreaterThanOrEqual(44); expect(bounds!.height).toBeGreaterThanOrEqual(44);
   await chapter.click(); await expect(surface(page)).toBeFocused();
-  expect(await page.evaluate(() => document.getSelection()?.anchorNode?.parentElement?.closest('h1')?.textContent)).toBe('Chapter');
+  expect(await page.evaluate(() => window.editorDom.selection(window.acceptance.editor.surface)?.anchorNode?.parentElement?.closest('h1')?.textContent)).toBe('Chapter');
 });
 
 test('popup actions have labelled icons, keyboard tooltips and working Apply and Cancel', async ({ page }) => {
@@ -240,7 +248,7 @@ test('popup actions have labelled icons, keyboard tooltips and working Apply and
   const apply = dialog.getByRole('button', { name: 'Apply', exact: true });
   for (const action of [cancel, apply]) {
     await expect(action.locator('svg[data-icon] path').first()).toHaveAttribute('d', /^M.{20,}/);
-    await expect(action.locator('.we-tool-label')).toHaveText((await action.getAttribute('aria-label'))!);
+    await expect(action.locator('.wasme-tool-label')).toHaveText((await action.getAttribute('aria-label'))!);
   }
   await cancel.focus(); await expect(dialog.getByRole('tooltip')).toHaveText('Cancel');
   await page.keyboard.press('Escape'); await expect(dialog).toBeHidden(); await expect(surface(page)).toBeFocused();

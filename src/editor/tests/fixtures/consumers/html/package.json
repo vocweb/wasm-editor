@@ -1,0 +1,6 @@
+{
+  "name": "wasme-packed-html-consumer",
+  "private": true,
+  "type": "module",
+  "dependencies": {}
+}

@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
+import { installEditorDom } from '../helpers/editor-dom';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import type * as ClipboardPlugin from '../../plugins/clipboard/src/index';
 import type * as BrowserEditor from '../../browser/src/editor';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 async function open(page: Page, html: string, options: { markdownPaste?: boolean; readOnly?: boolean; plugin?: boolean } = {}) {
   await page.goto(`/?html=${encodeURIComponent(html)}`);
@@ -24,7 +27,7 @@ async function select(page: Page, from: number, to: number, selector = 'p', endS
     const editor = window.acceptance.editor;
     const first = document.createTreeWalker(editor.surface.querySelector(selector)!, NodeFilter.SHOW_TEXT).nextNode()!;
     const last = document.createTreeWalker(editor.surface.querySelector(endSelector)!, NodeFilter.SHOW_TEXT).nextNode()!;
-    editor.surface.focus(); document.getSelection()!.setBaseAndExtent(first, from, last, to);
+    editor.surface.focus(); window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(first, from, last, to);
   }, { from, to, selector, endSelector });
 }
 async function paste(page: Page, text: string, html = '', plain = false) {
@@ -59,7 +62,7 @@ test('basic rich Copy uses only selected model marks and never serializes editor
   await open(page, '<p>before<strong>bold</strong><br><em>after</em>end</p>');
   await page.evaluate(() => {
     const surface = window.acceptance.editor.surface, first = surface.querySelector('strong')!.firstChild!, last = surface.querySelector('em')!.firstChild!;
-    surface.focus(); document.getSelection()!.setBaseAndExtent(first, 1, last, 2);
+    surface.focus(); window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(first, 1, last, 2);
   });
   const copied = await page.evaluate(() => {
     const event = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
@@ -67,7 +70,7 @@ test('basic rich Copy uses only selected model marks and never serializes editor
     return { html: event.clipboardData!.getData('text/html'), text: event.clipboardData!.getData('text/plain') };
   });
   expect(copied.text).toBe('old\naf'); expect(copied.html).toContain('<strong>old</strong>'); expect(copied.html).toContain('<em>af</em>');
-  expect(copied.html).not.toMatch(/before|after|data-we-|contenteditable|we-node/);
+  expect(copied.html).not.toMatch(/before|after|data-we-|contenteditable|wasme-node/);
   expect(await html(page)).toContain('before');
 });
 

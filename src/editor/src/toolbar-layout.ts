@@ -7,8 +7,8 @@ export function toolbarLayoutPlugin(plugins: readonly Plugin[], rows: ToolbarRow
   while (plugins.some(plugin => plugin.id === id)) id += ':';
   return { id, setup: editor => {
     const panelsToRestore: Array<{ element: HTMLElement; hidden: HTMLElement['hidden'] }> = [];
-    for (const [selector, visible] of [['.we-outline', panels.showOutline], ['.we-minimap', panels.showDocumentMinimap]] as const) {
-      const element = editor.element.querySelector<HTMLElement>(`:scope > ${selector}`);
+    for (const [selector, visible] of [['.wasme-outline', panels.showOutline], ['.wasme-minimap', panels.showDocumentMinimap]] as const) {
+      const element = editor.ui.querySelector<HTMLElement>(`:scope > ${selector}`);
       if (element) { panelsToRestore.push({ element, hidden: element.hidden }); element.hidden = visible !== true; }
     }
     const cleanup = rows === false ? undefined : applyToolbarLayout(editor, rows);

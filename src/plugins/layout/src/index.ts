@@ -2,6 +2,7 @@ import type { Plugin, Result } from '../../../browser/src/api/types';
 import { failure, success } from '../../../browser/src/api/types';
 import { insertBlock } from '../../../browser/src/api/insert';
 import { mountLayout } from './ui';
+import stylesheetUrl from './wasme-layout.css?url';
 
 /**
  * 表示用の用紙設定を文書データと分離する。
@@ -52,7 +53,7 @@ export function pageDimensions(settings: PageSettings): Result<{ width: number; 
  */
 export function layout(settings: PageSettings = defaultPageSettings): Plugin {
   if (!pageDimensions(settings).ok) throw new Error('INVALID_PAGE_SETTINGS');
-  return { id: 'layout', commands: {
+  return { id: 'layout', stylesheets: [new URL(stylesheetUrl, import.meta.url).href], commands: {
     insertPageBreak: { label: 'Insert page break', execute: context => insertBlock(context, [{ kind: 'page_break', attributes: { break_after: 'page' }, marks: [], text: null, children: 0 }]) },
   }, setup: editor => mountLayout(editor, settings) };
 }

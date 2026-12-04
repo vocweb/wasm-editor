@@ -1,0 +1,10 @@
+html { font-size: 16px; }
+body { margin: 16px; font-family: system-ui, sans-serif; }
+[data-instances] { display: grid; gap: 20px; }
+[data-instance] { width: 100%; max-width: 900px; min-width: 0; }
+[data-output] { box-sizing: border-box; width: 100%; }
+#host-button { color: rgb(155, 0, 100); border: 3px solid rgb(155, 0, 100); }
+body[data-hostile] * { font-size: 7px !important; font-family: monospace !important; font-weight: 900 !important; font-style: italic !important; text-transform: uppercase !important; letter-spacing: 4px !important; text-shadow: 2px 2px red !important; -webkit-text-fill-color: magenta !important; direction: rtl !important; writing-mode: vertical-rl !important; --wasme-paper: magenta !important; --wasme-ink: yellow !important; --wasme-border: lime !important; }
+body[data-hostile] [data-instance], body[data-hostile] [data-instances], body[data-hostile] [data-mount] { writing-mode: horizontal-tb !important; }
+body[data-hostile] [data-mount] > * { padding: 64px !important; border: 12px solid red !important; box-sizing: content-box !important; }
+.wasme-isolation-probe { color: rgb(12, 34, 56); }

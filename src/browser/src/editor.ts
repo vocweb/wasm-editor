@@ -4,16 +4,17 @@ import { failure, success } from './api/types';
 import { Renderer } from './view/renderer';
 import type { NativeSession } from './input/native-session';
 import { captureNative, reconcileNative } from './input/native-session';
-import { createCore, loadWasm, mounted } from './api/runtime';
+import { abortable, acquireMount, assertMountLive, createCore, loadWasm } from './api/runtime';
 import { compare, insertBreak, joinBlocks, offsetPosition, ordered, replaceText, splitParagraph, textLeaves } from './input/operations';
 import { insertFragment } from './input/fragment';
 import { pasteClipboard } from './input/clipboard-fragment';
 import { bindTableSelection } from './input/table-selection';
 import { bindClipboard } from './input/clipboard';
-import './ui/editor.css';
+import { deepActiveElement, disposeAll, mountUI, ownsFocus } from './dom-context';
+import { loadStylesheets, resolveStylesheets } from './ui/stylesheets';
 import { bindToolbarTooltip, setToolbarControl } from './ui/toolbar-control';
 import { createColorPicker } from './ui/color-picker';
-import { ToolbarLayout } from './ui/toolbar-layout';
+import { isToolbarControlVisible, ToolbarLayout } from './ui/toolbar-layout';
 import { canonicalRecords, projectPublishedHTML } from './content/publication';
 
 const errorCode = (error: unknown): string => typeof error === 'string' ? error : error instanceof Error ? error.message : 'INTERNAL_ERROR';
@@ -27,6 +28,10 @@ const errorCode = (error: unknown): string => typeof error === 'string' ? error 
  * Đích gắn và cấu hình riêng của instance.
  * @param schemaJSON - core と一致する schema JSON。
  * JSON schema khớp core.
+ * @param owned - factory が確保した instance 専用 DOM。
+ * DOM riêng của instance do factory giữ quyền sở hữu.
+ * @param releaseMount - 現在の lease だけを解放する関数。
+ * Hàm chỉ nhả lease hiện tại.
  * @returns DOM と core の所有者となる editor。
  * Editor sở hữu DOM và core.
  * @example const result = await createEditor({ element }); if (!result.ok) throw new Error(result.error.code); result.value.destroy();
@@ -35,6 +40,12 @@ export class Editor {
   /** mount 先を公開し、host UI を同じ document へ配置できるようにする。
    * Công khai đích gắn để đặt UI host trong cùng document. */
   readonly element: HTMLElement;
+  /** host の DOM を変更せず、plugin UI を instance 内へ配置する。
+   * Đặt UI plugin trong instance mà không thay DOM của host. */
+  readonly ui: HTMLDivElement;
+  /** preview に同じ配信先を渡し、URL の再解決を防ぐ。
+   * Truyền cùng nguồn phân phối cho preview, tránh resolve URL lại. */
+  readonly stylesheets: { readonly ui: string; readonly content: string };
   /** editor 所有の編集面であり、内容変更には model API を使う。
    * Đây là vùng sửa do editor sở hữu; dùng API model để đổi nội dung. */
   readonly surface: HTMLDivElement;
@@ -54,14 +65,15 @@ export class Editor {
   private native: NativeSession | null = null;
   private storedMarks: readonly Mark[] | undefined;
   private dialog: HTMLDialogElement | undefined;
+  private dialogRefreshIds: (() => void) | undefined;
   private readonly highlightCode: Plugin['highlightCode'];
   private readonly clipboards: readonly PluginClipboard[];
   private toolbarLayout: ToolbarLayout | undefined;
   private readonly plugins: readonly Plugin[];
   private readonly pluginCleanups: Array<() => void> = [];
+  private readonly statusbar: HTMLDivElement;
   private trailingComposition = false;
-  private readonly original: Node[];
-  private readonly originalClass: string;
+  private readonly owned: ReturnType<typeof mountUI>;
   private readonly options: Pick<EditorOptions, 'toolbar' | 'locale'>;
   private readonly optionsTheme: string;
   /**
@@ -75,12 +87,13 @@ export class Editor {
    * JSON schema khớp handle.
    * @example const result = await createEditor({ element }); if (!result.ok) throw new Error(result.error.code); result.value.destroy();
    */
-  constructor(private readonly core: CoreHandle, options: EditorOptions, private schemaJSON: string) {
+  private constructor(private readonly core: CoreHandle, options: EditorOptions, private schemaJSON: string, owned: ReturnType<typeof mountUI>, private readonly releaseMount: () => void) {
     const locale = Object.fromEntries((options.plugins ?? []).flatMap(plugin => Object.entries(plugin.locale ?? {})).concat(Object.entries(options.locale ?? {})));
     this.options = { locale, ...(options.toolbar !== undefined ? { toolbar: options.toolbar } : {}) };
     this.element = options.element;
-    this.original = Array.from(this.element.childNodes);
-    this.originalClass = this.element.className;
+    this.owned = owned;
+    this.ui = owned.ui;
+    this.stylesheets = Object.freeze(resolveStylesheets(options.stylesheets, this.element.ownerDocument.baseURI));
     this.highlightCode = options.plugins?.find(plugin => plugin.highlightCode)?.highlightCode;
     this.clipboards = (options.plugins ?? []).flatMap(plugin => plugin.clipboard ? [plugin.clipboard] : []);
     this.plugins = options.plugins ?? [];
@@ -92,17 +105,18 @@ export class Editor {
     this.view = metadata;
     const document = this.element.ownerDocument;
     this.surface = document.createElement('div');
-    this.surface.className = 'we-surface';
+    this.surface.className = 'wasme-surface';
     this.surface.setAttribute('role', 'textbox');
     this.surface.setAttribute('aria-multiline', 'true');
     this.surface.setAttribute('aria-label', options.label ?? locale.document ?? 'Document');
     this.surface.dataset.placeholder = options.placeholder ?? locale.placeholder ?? 'Start writing…';
     this.surface.spellcheck = true;
     this.toolbar = document.createElement('div');
-    this.toolbar.className = 'we-toolbar';
+    this.toolbar.className = 'wasme-toolbar';
     this.toolbar.setAttribute('role', 'toolbar');
     this.toolbar.setAttribute('aria-label', locale.toolbar ?? 'Editor tools');
-    const statusbar = document.createElement('div'); statusbar.className = 'we-statusbar';
+    const statusbar = document.createElement('div'); statusbar.className = 'wasme-statusbar';
+    this.statusbar = statusbar;
     this.renderer = new Renderer(this.surface, this.schema, view, true, this.plugins);
     if (options.theme) this.renderer.root.outer.dataset.wasmeTheme = options.theme;
     try {
@@ -115,9 +129,8 @@ export class Editor {
         this.commands.set(name, command);
       }
     }
-      this.element.classList.add('we-editor');
-      if (options.theme) this.element.classList.add(options.theme);
-      this.element.replaceChildren(this.toolbar, this.surface, statusbar);
+      if (options.theme) this.ui.dataset.wasmeTheme = options.theme;
+      this.ui.replaceChildren(this.toolbar, this.surface, statusbar);
       this.buildToolbar();
       bindToolbarTooltip(this.toolbar, this.abort.signal);
       this.bindInput();
@@ -125,18 +138,10 @@ export class Editor {
       this.updateUI();
       this.status = 'ready';
       this.decorateCode();
-      for (const plugin of this.plugins) { const cleanup = plugin.setup?.(this); if (cleanup) this.pluginCleanups.push(cleanup); }
-      // plugin の補助 UI より下に statusbar を固定する。
-      // Giữ thanh trạng thái ở dưới các phần giao diện phụ do plugin thêm vào.
-      this.element.append(statusbar);
       if (options.signal) options.signal.addEventListener('abort', () => this.destroy(), { once: true, signal: this.abort.signal });
     } catch (error) {
-      this.abort.abort();
-      this.toolbarLayout?.destroy();
-      for (const cleanup of this.pluginCleanups.splice(0)) cleanup();
-      this.renderer.destroy();
-      this.element.replaceChildren(...this.original);
-      this.element.className = this.originalClass;
+      try { disposeAll([() => this.abort.abort(), () => this.toolbarLayout?.destroy(), () => this.renderer.destroy()]); }
+      catch (cleanup) { console.error('Wasm Editor cleanup failed', cleanup); }
       throw error;
     }
   }
@@ -161,6 +166,7 @@ export class Editor {
       const { document: _records, ...metadata } = view;
       this.view = metadata;
       this.renderer.restore(view.selection);
+      this.dialogRefreshIds?.();
       return true;
     } catch { this.status = 'failed'; this.surface.contentEditable = 'false'; return false; }
   }
@@ -183,6 +189,7 @@ export class Editor {
       } catch (error) {
         if (!this.recover()) throw error;
       }
+      this.dialogRefreshIds?.();
       this.updateUI();
       if ('deltas' in output && output.deltas.some(delta => delta.type !== 'selection') || full) this.emit('documentChange', { revision: output.revision, source, deltas: 'deltas' in output ? output.deltas : [] });
       this.emit('selectionChange', { revision: output.revision, selection: output.selection });
@@ -258,7 +265,7 @@ export class Editor {
       const button = this.element.ownerDocument.createElement('button');
       button.type = 'button'; button.dataset.command = name;
       setToolbarControl(button, name, label);
-      if (this.buttons.size < 12 && ['bold', 'paragraph', 'bulletList', 'link', 'fullViewport'].includes(name)) button.classList.add('we-toolbar-group-start');
+      if (this.buttons.size < 12 && ['bold', 'paragraph', 'bulletList', 'link', 'fullViewport'].includes(name)) button.classList.add('wasme-toolbar-group-start');
       if (command?.input) button.setAttribute('aria-haspopup', 'dialog');
       button.addEventListener('mousedown', event => event.preventDefault(), { signal: this.abort.signal });
       button.addEventListener('click', () => {
@@ -275,15 +282,25 @@ export class Editor {
       layout.register(name, button, false, true);
     }
     this.toolbar.addEventListener('keydown', event => {
-      if (!(event.target instanceof Element) || !event.target.matches('button, summary')) return;
-      const enabled = Array.from(this.toolbar.querySelectorAll<HTMLElement>('button, summary')).filter(button => !button.matches(':disabled') && button.getClientRects().length > 0);
-      const index = enabled.indexOf(this.element.ownerDocument.activeElement as HTMLElement);
+      if (event.defaultPrevented || !(event.target instanceof HTMLElement) || !event.target.matches('button, summary')) return;
+      const enabled = Array.from(this.toolbar.querySelectorAll<HTMLElement>('button, summary')).filter(button => !button.matches(':disabled') && isToolbarControlVisible(button));
+      const index = enabled.indexOf(deepActiveElement(this.owned.root) as HTMLElement);
+      if (event.key === 'Tab' && !event.shiftKey && event.target.matches('.wasme-menu-group[open] > summary')) {
+        const group = event.target.parentElement;
+        const first = enabled.find(control => control !== event.target && group?.contains(control));
+        if (first) { event.preventDefault(); first.focus(); }
+        return;
+      }
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
         event.preventDefault();
         const forward = this.toolbar.matches(':dir(rtl)') ? -1 : 1;
         const target = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1 : (index + (event.key === 'ArrowRight' ? forward : -forward) + enabled.length) % enabled.length;
         enabled[target]?.focus();
-      } else if (event.key === 'Escape') { if (more) more.open = false; this.surface.focus(); this.renderer.restore(this.view.selection); }
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        if (layout.closeDisclosure(event.target)) return;
+        this.surface.focus(); this.renderer.restore(this.view.selection);
+      }
     }, { signal: this.abort.signal });
   }
   private openCommandDialog(name: string, command: Command): void {
@@ -295,7 +312,7 @@ export class Editor {
     const session = new AbortController();
     this.abort.signal.addEventListener('abort', () => session.abort(), { once: true, signal: session.signal });
     this.dialog = dialog;
-    dialog.className = 'we-dialog';
+    dialog.className = 'wasme-dialog';
     dialog.setAttribute('aria-label', command.label);
     const form = document.createElement('form');
     const heading = document.createElement('h2'); heading.textContent = command.label;
@@ -306,8 +323,9 @@ export class Editor {
     let inputValue: () => string;
     let focusInput: () => void;
     if (inputSpec.type === 'color') {
-      const picker = createColorPicker(document, inputSpec.options ?? [], initialValue, inputSpec.label, session.signal);
+      const picker = createColorPicker(document, inputSpec.options ?? [], initialValue, inputSpec.label, session.signal, this.owned.root);
       input = picker.element; inputValue = () => picker.value; focusInput = () => picker.focus();
+      this.dialogRefreshIds = picker.refreshIds;
     } else {
       const field = document.createElement(inputSpec.options ? 'select' : 'input');
       field.setAttribute('aria-label', inputSpec.label);
@@ -319,14 +337,14 @@ export class Editor {
     }
     label.append(input);
     const error = document.createElement('p'); error.setAttribute('role', 'alert');
-    const actions = document.createElement('div'); actions.className = 'we-dialog-actions';
+    const actions = document.createElement('div'); actions.className = 'wasme-dialog-actions';
     const cancel = document.createElement('button'); cancel.type = 'button'; setToolbarControl(cancel, 'cancel', this.options.locale?.cancel ?? 'Cancel', true);
-    const apply = document.createElement('button'); apply.type = 'submit'; setToolbarControl(apply, 'apply', this.options.locale?.apply ?? 'Apply', true); apply.classList.add('we-primary-action');
-    actions.append(cancel, apply); form.append(heading, label, error, actions); dialog.append(form); this.element.append(dialog);
+    const apply = document.createElement('button'); apply.type = 'submit'; setToolbarControl(apply, 'apply', this.options.locale?.apply ?? 'Apply', true); apply.classList.add('wasme-primary-action');
+    actions.append(cancel, apply); form.append(heading, label, error, actions); dialog.append(form); this.ui.append(dialog);
     bindToolbarTooltip(dialog, session.signal);
     const selection = this.view.selection;
     const revision = this.view.revision;
-    const close = () => { session.abort(); dialog.close(); dialog.remove(); this.dialog = undefined; if (this.status !== 'destroyed') { this.surface.focus(); this.renderer.restore(this.view.selection); } };
+    const close = () => { session.abort(); dialog.close(); dialog.remove(); this.dialog = undefined; this.dialogRefreshIds = undefined; if (this.status !== 'destroyed') { this.surface.focus(); this.renderer.restore(this.view.selection); } };
     cancel.addEventListener('click', close, { signal: this.abort.signal });
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); }, { signal: this.abort.signal });
     form.addEventListener('submit', event => {
@@ -430,6 +448,11 @@ export class Editor {
   }
   private bindInput(): void {
     const listen = { signal: this.abort.signal };
+    this.surface.addEventListener('focus', () => {
+      if (this.status !== 'ready' || this.native) return;
+      try { this.renderer.restore(this.view.selection); }
+      catch (error) { this.emit('error', { code: errorCode(error), message: errorCode(error) }); }
+    }, listen);
     bindTableSelection(this.surface, () => this.renderer, selection => {
       try { this.renderer.restore(selection); this.syncSelection(selection); }
       catch (error) { this.recover(); this.emit('error', { code: errorCode(error), message: errorCode(error) }); }
@@ -439,12 +462,16 @@ export class Editor {
       canMutate: () => this.mutable() === null,
       diagnostics: items => this.emit('diagnostics', items),
       point: (x, y) => {
-        const document = this.surface.ownerDocument, target = document.elementFromPoint(x, y);
+        const document = this.surface.ownerDocument, root = this.owned.root;
+        const target = root.elementFromPoint(x, y);
         if (!target || !this.surface.contains(target)) return null;
         if (typeof document.caretPositionFromPoint === 'function') {
-          const caret = document.caretPositionFromPoint(x, y); return caret ? this.renderer.point(caret.offsetNode, caret.offset) : null;
+          const caret = (document.caretPositionFromPoint as (x: number, y: number, options: { shadowRoots: ShadowRoot[] }) => CaretPosition | null)(x, y, { shadowRoots: [root] });
+          if (caret) { const point = this.renderer.point(caret.offsetNode, caret.offset); if (point) return point; }
         }
-        const range = document.caretRangeFromPoint(x, y); return range ? this.renderer.point(range.startContainer, range.startOffset) : null;
+        const scoped = root as ShadowRoot & { caretRangeFromPoint?: (x: number, y: number) => Range | null };
+        const range = scoped.caretRangeFromPoint?.(x, y) ?? document.caretRangeFromPoint?.(x, y);
+        return range ? this.renderer.point(range.startContainer, range.startOffset) : null;
       },
       parse: html => this.parseClipboard(html),
       serialize: document => this.serializeClipboard(document),
@@ -562,7 +589,7 @@ export class Editor {
       }
     }, listen);
     this.element.ownerDocument.addEventListener('selectionchange', () => {
-      if (this.status !== 'ready' || this.native) return;
+      if (this.status !== 'ready' || this.native || !ownsFocus(this.surface)) return;
       const selection = this.renderer.selection();
       if (!selection || JSON.stringify(selection) === JSON.stringify(this.view.selection)) return;
       try { this.syncSelection(selection); }
@@ -707,7 +734,7 @@ export class Editor {
     if (name === 'redo') return this.redo();
     if (name === 'fullViewport') {
       if (this.status === 'destroyed') return failure('DESTROYED');
-      this.element.classList.toggle('we-full-viewport'); this.updateUI(); return success(undefined);
+      this.ui.classList.toggle('wasme-full-viewport'); this.updateUI(); return success(undefined);
     }
     const command = this.commands.get(name);
     if (!command) return failure('UNKNOWN_COMMAND');
@@ -792,7 +819,7 @@ export class Editor {
     if (this.status === 'destroyed') return failure('DESTROYED');
     const enabled = !this.readOnly && this.status !== 'failed';
     if (name === 'undo' || name === 'redo') return success({ enabled: enabled && this.view[name] > 0, active: false, mixed: false });
-    if (name === 'fullViewport') return success({ enabled: true, active: this.element.classList.contains('we-full-viewport'), mixed: false });
+    if (name === 'fullViewport') return success({ enabled: true, active: this.ui.classList.contains('wasme-full-viewport'), mixed: false });
     const command = this.commands.get(name);
     if (!command) return failure('UNKNOWN_COMMAND');
     const canRun = (!this.readOnly || command.readOnly === true) && this.status !== 'failed';
@@ -896,19 +923,72 @@ export class Editor {
    */
   destroy(): void {
     if (this.status === 'destroyed') return;
-    this.status = 'destroyed'; this.abort.abort(); this.deferred.length = 0; this.native = null;
-    this.dialog?.remove(); this.dialog = undefined; this.storedMarks = undefined;
-    for (const cleanup of this.pluginCleanups.splice(0)) cleanup();
-    this.toolbarLayout?.destroy();
-    this.renderer.destroy();
-    this.commands.clear(); this.schemaJSON = '';
-    this.core.destroy(); this.core.free(); mounted.delete(this.element);
+    this.status = 'destroyed'; this.deferred.length = 0; this.native = null;
+    this.storedMarks = undefined;
+    disposeAll([
+      () => this.abort.abort(),
+      () => { this.dialog?.remove(); this.dialog = undefined; this.dialogRefreshIds = undefined; },
+      ...this.pluginCleanups.splice(0),
+      () => this.toolbarLayout?.destroy(),
+      () => this.renderer.destroy(),
+      () => { this.commands.clear(); this.schemaJSON = ''; },
+      () => this.core.destroy(),
+      () => this.core.free(),
+      () => this.owned.restore(),
+      this.releaseMount,
+      () => { this.emit('lifecycle', 'destroyed'); this.listeners.clear(); this.buttons.clear(); },
+    ]);
+  }
+  /** CSS と所有権を確定してから plugin を呼び、再入時も古い lease を解放しない。
+   * Chỉ gọi plugin sau khi chốt CSS và quyền sở hữu, không nhả lease cũ khi tái nhập.
+   * @param options - mount と instance の設定。
+   * Cấu hình mount và instance.
+   * @returns CSS 準備済み editor、または初期化の失敗。
+   * Editor có CSS sẵn sàng hoặc thất bại khởi tạo.
+   * @example const result = await Editor.create({ element }); if (result.ok) result.value.destroy();
+   */
+  static async create(options: EditorOptions): Promise<Result<Editor>> {
+    if (options.html !== undefined && options.snapshot !== undefined) return failure('INVALID_OPTIONS');
+    if (options.signal?.aborted) return failure('ABORTED');
+    if (!options.element.isConnected) return failure('MOUNT_NOT_CONNECTED');
+    const release = acquireMount(options.element);
+    if (!release) return failure('ALREADY_MOUNTED');
+    let core: CoreHandle | undefined;
+    let owned: ReturnType<typeof mountUI> | undefined;
+    let editor: Editor | undefined;
+    let ready = false;
     try {
-      this.renderer.root.children.length = 0; this.renderer.root.outer.textContent = ''; this.surface.textContent = '';
-      this.element.replaceChildren(...this.original);
-    } finally {
-      this.element.className = this.originalClass;
-      this.emit('lifecycle', 'destroyed'); this.listeners.clear(); this.buttons.clear();
+      await abortable(loadWasm(options), options.signal);
+      assertMountLive(options);
+      core = createCore(options);
+      owned = mountUI(options.element);
+      editor = new Editor(core, options, core.getSchema(), owned, release);
+      core = undefined;
+      assertMountLive(options);
+      await loadStylesheets(owned.root, [editor.stylesheets.ui, editor.stylesheets.content, ...(options.plugins ?? []).flatMap(plugin => plugin.stylesheets ?? [])], editor.abort.signal);
+      assertMountLive(options);
+      for (const plugin of editor.plugins) {
+        const cleanup = plugin.setup?.(editor);
+        if (cleanup) {
+          if (editor.status === 'destroyed') cleanup(); else editor.pluginCleanups.push(cleanup);
+        }
+        if (options.signal?.aborted) throw new Error('ABORTED');
+        if (editor.status === 'destroyed') throw new Error('DESTROYED');
+        if (!options.element.isConnected) throw new Error('MOUNT_NOT_CONNECTED');
+      }
+      // plugin の補助 UI より下に statusbar を固定する。
+      // Giữ thanh trạng thái ở dưới các phần giao diện phụ do plugin thêm vào.
+      editor.ui.append(editor.statusbar);
+      assertMountLive(options);
+      if (editor.status === 'destroyed') throw new Error('DESTROYED');
+      ready = true;
+      return success(editor);
+    } catch (error) { return failure(options.signal?.aborted ? 'ABORTED' : errorCode(error)); }
+    finally {
+      if (!ready) try {
+        if (editor) editor.destroy();
+        else disposeAll([() => core?.destroy(), () => core?.free(), () => owned?.restore(), release]);
+      } catch (cleanup) { console.error('Wasm Editor cleanup failed', cleanup); }
     }
   }
 }
@@ -923,19 +1003,5 @@ export class Editor {
  * @example const result = await createEditor({ element, html: '<p>Hello</p>' }); if (!result.ok) throw new Error(result.error.code); result.value.destroy();
  */
 export async function createEditor(options: EditorOptions): Promise<Result<Editor>> {
-  if (options.html !== undefined && options.snapshot !== undefined) return failure('INVALID_OPTIONS');
-  if (options.signal?.aborted) return failure('ABORTED');
-  if (mounted.has(options.element)) return failure('ALREADY_MOUNTED');
-  mounted.add(options.element);
-  let core: CoreHandle | undefined;
-  let created = false;
-  try {
-    await loadWasm(options);
-    if (options.signal?.aborted) return failure('ABORTED');
-    core = createCore(options);
-    const editor = new Editor(core, options, core.getSchema());
-    created = true;
-    return success(editor);
-  } catch (error) { core?.destroy(); core?.free(); return failure(errorCode(error)); }
-  finally { if (!created) mounted.delete(options.element); }
+  return Editor.create(options);
 }

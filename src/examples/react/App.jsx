@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEditor } from '@wasm-editor/editor';
-import '@wasm-editor/editor/style.css';
-import '@wasm-editor/editor/wasme-style.css';
 
 export default function App() {
   const element = useRef(null);

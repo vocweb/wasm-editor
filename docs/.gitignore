@@ -1,16 +1,11 @@
-agents
-adr
-api
-development
-integrations
-!/integrations/
-/integrations/*
-!/integrations/host.md
-!/integrations/documents.md
-!/integrations/language.md
-!/integrations/mentions.md
-plugins
-project
-prompt
-temp
-!.gitignore
+# 内部資料だけを docs 直下で除外し、公開ガイドの同名サブディレクトリを隠さない。
+# Chỉ bỏ qua tài liệu nội bộ ngay dưới docs, không ẩn thư mục cùng tên trong hướng dẫn công khai.
+/agents/
+/adr/
+/api/
+/development/
+/plugins/
+/project/
+/prompt/
+/temp/
+!/.gitignore

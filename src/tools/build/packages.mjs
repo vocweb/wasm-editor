@@ -2,7 +2,7 @@ import { build } from 'vite';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectContext } from '../checks/dod.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -13,6 +13,25 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const destination = join(root, 'src/editor/dist');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const wasm = join(root, 'src/wasm/pkg');
+const stylesheetAssets = {
+  name: 'wasme-stylesheet-urls',
+  enforce: 'pre',
+  async load(id) {
+    if (!id.endsWith('.css?url')) return;
+    const source = await readFile(id.slice(0, -4), 'utf8');
+    const fileName = basename(id.slice(0, -4));
+    const externalUrl = [...source.matchAll(/url\s*\(([^)]*)\)/gi)].some(([, value]) => !/^['"]?data:/i.test(value.trim()));
+    if (!fileName.startsWith('wasme-') || /@import\b/i.test(source) || externalUrl) throw new Error(`Stylesheet must be self-contained and namespaced: ${id}`);
+    const reference = this.emitFile({ type: 'asset', fileName, source });
+    return `export default import.meta.ROLLUP_FILE_URL_${reference};`;
+  },
+};
+const modulePath = id => {
+  // URL module の query ではなく実ファイルを記録し、license/hash 検証で CSS を追跡できるようにする。
+  // Ghi file thật thay query của module URL để inventory giấy phép/hash theo dõi được CSS.
+  const source = id.endsWith('.css?url') ? id.slice(0, -4) : id;
+  return source.startsWith(root) ? relative(root, source) : source;
+};
 try {
   if (process.argv.length !== 2) throw new Error('build:packages does not accept arguments');
   const layoutProfile = await toolbarLayoutProfile(root);
@@ -22,13 +41,13 @@ try {
   for (const [file, expected] of [['wasm_editor_bg.wasm', report.sha256], ['wasm_editor.js', report.glueSha256]]) {
     if (typeof expected !== 'string' || sha256(await readFile(join(wasm, file))) !== expected) throw new Error(`Optimized artifact mismatch: ${file}. Run build:wasm first.`);
   }
-  const bundled = await build({ configFile: false, root, base: './', logLevel: 'warn', plugins: [layoutProfile, { name: 'external-wasm-glue', enforce: 'pre', resolveId(id) { if (id.endsWith('/wasm_editor.js')) return { id: './wasm/wasm_editor.js', external: true }; } }], build: {
+  const bundled = await build({ configFile: false, root, base: './', logLevel: 'warn', plugins: [layoutProfile, stylesheetAssets, { name: 'external-wasm-glue', enforce: 'pre', resolveId(id) { if (id.endsWith('/wasm_editor.js')) return { id: './wasm/wasm_editor.js', external: true }; } }], build: {
     outDir: destination, emptyOutDir: true, target: 'es2022', sourcemap: true, assetsInlineLimit: 0,
-    lib: { entry: { editor: join(root, 'src/editor/src/index.ts'), view: join(root, 'src/editor/src/view.ts'), content: join(root, 'src/editor/src/content.ts') }, formats: ['es'], fileName: (_format, entry) => `${entry}.js`, cssFileName: 'editor' },
+    lib: { entry: { editor: join(root, 'src/editor/src/index.ts'), view: join(root, 'src/editor/src/view.ts'), content: join(root, 'src/editor/src/content.ts') }, formats: ['es'], fileName: (_format, entry) => `${entry}.js`, cssFileName: 'wasme-editor' },
   } });
   const outputs = Array.isArray(bundled) ? bundled : [bundled];
-  const modules = [...new Set(outputs.flatMap(output => output.output.filter(chunk => chunk.type === 'chunk').flatMap(chunk => Object.keys(chunk.modules))))].sort().map(id => id.startsWith(root) ? relative(root, id) : id);
-  const chunks = outputs.flatMap(output => output.output.filter(chunk => chunk.type === 'chunk')).map(chunk => ({ file: chunk.fileName, entry: chunk.isEntry, imports: [...chunk.imports, ...chunk.dynamicImports], modules: Object.keys(chunk.modules).map(id => id.startsWith(root) ? relative(root, id) : id) }));
+  const modules = [...new Set(outputs.flatMap(output => output.output.filter(chunk => chunk.type === 'chunk').flatMap(chunk => Object.keys(chunk.modules).map(modulePath))))].sort();
+  const chunks = outputs.flatMap(output => output.output.filter(chunk => chunk.type === 'chunk')).map(chunk => ({ file: chunk.fileName, entry: chunk.isEntry, imports: [...chunk.imports, ...chunk.dynamicImports], modules: [...new Set(Object.keys(chunk.modules).map(modulePath))] }));
   const reachable = new Set();
   const visitChunk = file => { if (reachable.has(file)) return; reachable.add(file); const chunk = chunks.find(chunk => chunk.file === file); if (!chunk) throw new Error(`Unresolved content import: ${file}`); for (const dependency of chunk.imports) visitChunk(dependency); };
   visitChunk('content.js');

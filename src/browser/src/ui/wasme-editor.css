@@ -1,0 +1,252 @@
+/* 親の直接 selector は host に届くため、所有する box だけ優先して初期化する。 */
+/* Selector trực tiếp của cha vẫn chạm host nên chỉ ưu tiên reset box do SDK sở hữu. */
+:host {
+  all: initial !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  direction: ltr !important;
+  writing-mode: horizontal-tb !important;
+}
+.wasme-editor {
+  --wasme-paper: #fff;
+  --wasme-background: #f5f6f8;
+  --wasme-ink: #20262e;
+  --wasme-muted: #596572;
+  --wasme-border: #d3d9df;
+  --wasme-accent: #235dcc;
+  --wasme-selected: #e7eefc;
+  --wasme-ui-scale: 1;
+  --wasme-ui-size: .875em;
+  --wasme-body-size: 1em;
+  --wasme-statistics-size: .625em;
+  --wasme-statistics-color: #707070;
+  --wasme-status-background: #f0f0f0;
+  --wasme-tooltip-size: .8125em;
+  --wasme-tooltip-layer: 1002;
+  --wasme-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  box-sizing: border-box;
+  font: 400 medium/1.5 var(--wasme-font);
+  font-variant: normal;
+  font-feature-settings: normal;
+  font-variation-settings: normal;
+  text-transform: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-shadow: none;
+  text-decoration: none;
+  text-indent: 0;
+  text-align: start;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  -webkit-text-fill-color: currentColor;
+  -webkit-text-stroke-width: 0;
+  direction: ltr;
+  writing-mode: horizontal-tb;
+  unicode-bidi: isolate;
+  color: var(--wasme-ink);
+  background: var(--wasme-paper);
+  border: 1px solid var(--wasme-border);
+  border-radius: var(--wasme-radius, var(--wasme-default-radius));
+  min-width: 0;
+  isolation: isolate;
+}
+/* 公開 token を上書きせず、文字サイズの境界で private の em 換算だけ再評価する。 */
+/* Chỉ tính lại quy đổi em riêng tại ranh giới cỡ chữ, không ghi đè token công khai. */
+.wasme-editor, .wasme-toolbar, .wasme-dialog, .wasme-tooltip, .wasme-statistics, .wasme-writing-status, .wasme-dialog :is(h2, input, select, textarea) {
+  --wasme-default-space-1: calc(.25em / var(--wasme-ui-scale));
+  --wasme-default-space-2: calc(.5em / var(--wasme-ui-scale));
+  --wasme-default-space-3: calc(1em / var(--wasme-ui-scale));
+  --wasme-default-space-4: calc(1.5em / var(--wasme-ui-scale));
+  --wasme-default-space-5: calc(2em / var(--wasme-ui-scale));
+  --wasme-default-radius: calc(.5em / var(--wasme-ui-scale));
+  --wasme-default-control: max(44px, calc(2.75em / var(--wasme-ui-scale)));
+  --wasme-default-toolbar-control: max(32px, calc(2em / var(--wasme-ui-scale)));
+  --wasme-default-field-inset: calc(.75em / var(--wasme-ui-scale));
+  --wasme-default-select-icon-size: calc(.75em / var(--wasme-ui-scale));
+  --wasme-default-icon-size: calc(1em / var(--wasme-ui-scale));
+  --wasme-default-tooltip-width: calc(22em / var(--wasme-ui-scale));
+}
+.wasme-editor[dir='rtl'] { direction: rtl; }
+.wasme-editor[data-wasme-theme='dark'] {
+  --wasme-paper: #18202a;
+  --wasme-background: #25303d;
+  --wasme-ink: #e6eaf0;
+  --wasme-muted: #b6c2d0;
+  --wasme-border: #526173;
+  --wasme-accent: #9abbff;
+  --wasme-selected: #293e60;
+  --wasme-statistics-color: #b6c2d0;
+  --wasme-status-background: #25303d;
+}
+/* 編集面と toolbar の所有者に focus を集約し、dialog と viewer へ漏らさない。 */
+/* Gom focus vào khung sở hữu vùng soạn thảo và toolbar, không lan sang dialog hoặc viewer. */
+.wasme-editor:not(.wasme-viewer):has(> .wasme-surface:focus-within, > .wasme-toolbar:focus-within) { border-color: var(--wasme-accent); box-shadow: 0 0 0 1px var(--wasme-accent); }
+/* 分離した editor の menu が後続の viewer に隠れないよう、開いている所有者だけを前面に置く。 */
+/* Chỉ nâng editor đang mở menu để viewer phía sau không che menu trong stacking context riêng. */
+.wasme-editor:not(.wasme-full-viewport):has(> .wasme-toolbar details[open]) { position: relative; z-index: 1; }
+.wasme-surface:focus { outline: none; }
+/* 縮小した UI でも余白の基準を保ち、browser の標準文字サイズには追従する。 */
+/* Giữ chuẩn khoảng cách trong UI chữ nhỏ hơn nhưng vẫn tăng theo cỡ chữ mặc định của browser. */
+.wasme-toolbar { --wasme-ui-scale: .875; position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: var(--wasme-space-1, var(--wasme-default-space-1)); padding: var(--wasme-space-1, var(--wasme-default-space-1)); border-bottom: 1px solid var(--wasme-border); background: var(--wasme-paper); border-radius: var(--wasme-radius, var(--wasme-default-radius)) var(--wasme-radius, var(--wasme-default-radius)) 0 0; font-size: var(--wasme-ui-size); }
+.wasme-toolbar[hidden] { display: none; }
+.wasme-toolbar-layout { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.wasme-toolbar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: inherit; min-width: 0; min-height: var(--wasme-toolbar-control, var(--wasme-default-toolbar-control)); overflow: clip; }
+.wasme-toolbar-row > * { flex-shrink: 0; }
+.wasme-toolbar-measure { position: fixed; inset: 0 auto auto 0; display: flex; width: max-content; visibility: hidden; pointer-events: none; }
+.wasme-toolbar-measure > * { flex-shrink: 0; }
+.wasme-toolbar .wasme-tool-label[hidden], .wasme-more-tools[hidden], .wasme-menu-group[hidden] { display: none; }
+.wasme-toolbar-panel { grid-column: 1 / -1; min-width: 0; }
+.wasme-toolbar button { min-height: var(--wasme-toolbar-control, var(--wasme-default-toolbar-control)); padding: var(--wasme-space-1, var(--wasme-default-space-1)) var(--wasme-space-2, var(--wasme-default-space-2)); border: 1px solid transparent; border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); background: transparent; color: var(--wasme-ink); font: inherit; cursor: pointer; }
+.wasme-toolbar button:hover:not(:disabled) { background: var(--wasme-background); border-color: transparent; }
+.wasme-toolbar button[aria-pressed='true'] { color: var(--wasme-accent); background: var(--wasme-selected); }
+.wasme-toolbar button:disabled { color: var(--wasme-muted); cursor: default; opacity: .65; }
+.wasme-toolbar button:focus-visible { outline: 2px solid var(--wasme-accent); outline-offset: -2px; }
+.wasme-toolbar .wasme-icon-button { box-sizing: border-box; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--wasme-space-2, var(--wasme-default-space-2)); min-width: var(--wasme-toolbar-control, var(--wasme-default-toolbar-control)); min-height: var(--wasme-toolbar-control, var(--wasme-default-toolbar-control)); padding: var(--wasme-space-1, var(--wasme-default-space-1)); line-height: 1; }
+.wasme-tool-icon { display: block; flex: 0 0 var(--wasme-icon-size, var(--wasme-default-icon-size)); width: var(--wasme-icon-size, var(--wasme-default-icon-size)); height: var(--wasme-icon-size, var(--wasme-default-icon-size)); fill: currentColor; pointer-events: none; }
+.wasme-tool-label { line-height: 1.4; }
+.wasme-toolbar .wasme-toolbar-group-start { margin-inline-start: var(--wasme-space-1, var(--wasme-default-space-1)); }
+.wasme-toolbar-group-start::before { content: ''; position: absolute; inset-inline-start: calc(-1 * var(--wasme-space-1, var(--wasme-default-space-1))); top: var(--wasme-space-2, var(--wasme-default-space-2)); bottom: var(--wasme-space-2, var(--wasme-default-space-2)); width: 1px; background: var(--wasme-border); }
+.wasme-tooltip { --wasme-ui-scale: .8125; box-sizing: border-box; position: fixed; z-index: var(--wasme-tooltip-layer); max-width: min(var(--wasme-tooltip-width, var(--wasme-default-tooltip-width)), calc(100vw - 2 * var(--wasme-space-2, var(--wasme-default-space-2)))); padding: var(--wasme-space-2, var(--wasme-default-space-2)); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); background: var(--wasme-ink); color: var(--wasme-paper); font-size: var(--wasme-tooltip-size); line-height: 1.4; text-align: center; overflow-wrap: anywhere; pointer-events: none; }
+.wasme-toolbar .wasme-tooltip, .wasme-dialog .wasme-tooltip { font-size: calc(var(--wasme-tooltip-size) / .875); }
+.wasme-tooltip[hidden] { display: none; }
+.wasme-surface { min-height: 18em; max-height: 70vh; padding: var(--wasme-space-2, var(--wasme-default-space-2)); overflow: auto; caret-color: var(--wasme-accent); }
+/* 共通 reset が WebKit の編集状態を消すため、編集面だけ親の状態を継承する。 */
+/* Reset dùng chung xóa trạng thái chỉnh sửa của WebKit, nên chỉ vùng soạn thảo kế thừa trạng thái từ cha. */
+.wasme-surface[contenteditable='true'] > .wasme-content { -webkit-user-modify: inherit; }
+.wasme-surface[data-empty='true'] { position: relative; }
+.wasme-surface[data-empty='true']::before { content: attr(data-placeholder); position: absolute; pointer-events: none; color: var(--wasme-muted); }
+.wasme-surface [data-protected='true'] { background: var(--wasme-background); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); }
+.wasme-full-viewport { position: fixed; inset: var(--wasme-space-2, var(--wasme-default-space-2)); z-index: 1000; display: flex; flex-direction: column; }
+.wasme-full-viewport .wasme-surface { flex: 1; min-height: 0; max-height: none; }
+@media (max-width: 480px) { .wasme-toolbar { gap: 0; } .wasme-toolbar button { padding-inline: var(--wasme-space-2, var(--wasme-default-space-2)); } .wasme-full-viewport { inset: 0; border-radius: 0; } }
+@media (max-width: 480px), (any-pointer: coarse) { .wasme-toolbar { --wasme-default-toolbar-control: max(44px, calc(2.75em / var(--wasme-ui-scale))); } }
+@media print { .wasme-toolbar { display: none; } .wasme-editor { border: 0; } .wasme-surface { padding: 0; max-height: none; overflow: visible; } }
+.wasme-viewer { border: 0; background: transparent; }
+.wasme-viewer .wasme-surface { min-height: 0; max-height: none; padding: 0; overflow: visible; }
+.wasme-dialog { --wasme-ui-scale: .875; box-sizing: border-box; width: min(calc(28em / var(--wasme-ui-scale)), calc(100vw - var(--wasme-space-4, var(--wasme-default-space-4)))); max-width: calc(100vw - var(--wasme-space-3, var(--wasme-default-space-3))); max-height: calc(100dvh - var(--wasme-space-5, var(--wasme-default-space-5))); overflow: auto; padding: var(--wasme-space-4, var(--wasme-default-space-4)); border: 1px solid var(--wasme-border); border-radius: var(--wasme-radius, var(--wasme-default-radius)); color: var(--wasme-ink); background: var(--wasme-paper); font: inherit; font-size: var(--wasme-ui-size); box-shadow: 0 var(--wasme-space-2, var(--wasme-default-space-2)) var(--wasme-space-5, var(--wasme-default-space-5)) rgb(0 0 0 / .14); }
+.wasme-dialog::backdrop { background: rgb(0 0 0 / .3); }
+.wasme-dialog h2 { --wasme-ui-scale: 1.125; margin: 0; font-size: calc(1.125em / .875); font-weight: 600; line-height: 1.4; }
+.wasme-dialog > :not(:first-child):not(.wasme-tooltip) { margin-block-start: var(--wasme-space-3, var(--wasme-default-space-3)); }
+.wasme-dialog form, .wasme-dialog-fields { display: grid; gap: var(--wasme-space-3, var(--wasme-default-space-3)); min-width: 0; }
+.wasme-dialog label { display: grid; gap: var(--wasme-space-2, var(--wasme-default-space-2)); min-width: 0; font-size: inherit; font-weight: 500; }
+/* host の textarea margin と outline-offset を切り離し、field の境界に揃える。 */
+/* Tách margin textarea và outline-offset của host để viền focus bám đúng mép field. */
+.wasme-dialog :is(input, select, textarea) { --wasme-ui-scale: 1; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: var(--wasme-control, var(--wasme-default-control)); margin: 0; padding: var(--wasme-space-2, var(--wasme-default-space-2)) var(--wasme-field-inset, var(--wasme-default-field-inset)); font: inherit; font-size: calc(1em / .875); color: var(--wasme-ink); background: var(--wasme-paper); border: 1px solid var(--wasme-border); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); }
+.wasme-dialog :is(input:not([type='checkbox']):not([type='file']), select, textarea):hover:not(:disabled) { border-color: var(--wasme-muted); }
+.wasme-dialog :is(input, select, textarea):disabled, .wasme-dialog :is(input, textarea)[readonly] { color: var(--wasme-muted); background-color: var(--wasme-background); }
+.wasme-dialog textarea { resize: vertical; min-height: calc(2 * var(--wasme-control, var(--wasme-default-control))); }
+/* native select の操作性を保ち、矢印の inset と文字の余白だけを管理する。 */
+/* Giữ thao tác của select native, chỉ kiểm soát vị trí mũi tên và khoảng đệm cho chữ. */
+.wasme-dialog select { appearance: none; padding-inline-end: calc(2 * var(--wasme-field-inset, var(--wasme-default-field-inset)) + var(--wasme-select-icon-size, var(--wasme-default-select-icon-size))); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23596572' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: var(--wasme-select-icon-size, var(--wasme-default-select-icon-size)) var(--wasme-select-icon-size, var(--wasme-default-select-icon-size)); background-position: right var(--wasme-field-inset, var(--wasme-default-field-inset)) center; }
+.wasme-dialog select:dir(rtl) { background-position: left var(--wasme-field-inset, var(--wasme-default-field-inset)) center; }
+.wasme-dialog input[type='file'] { --wasme-ui-scale: .875; font-size: inherit; }
+.wasme-dialog input::file-selector-button { padding: var(--wasme-space-2, var(--wasme-default-space-2)); margin-inline-end: var(--wasme-space-2, var(--wasme-default-space-2)); border: 1px solid var(--wasme-border); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); color: var(--wasme-ink); background: var(--wasme-background); font: inherit; cursor: pointer; }
+.wasme-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--wasme-space-2, var(--wasme-default-space-2)); padding-block-start: var(--wasme-space-3, var(--wasme-default-space-3)); border-top: 1px solid var(--wasme-border); }
+.wasme-dialog button, .wasme-toolbar summary { min-height: var(--wasme-control, var(--wasme-default-control)); padding: var(--wasme-space-2, var(--wasme-default-space-2)) var(--wasme-field-inset, var(--wasme-default-field-inset)); font: inherit; cursor: pointer; }
+.wasme-dialog button { box-sizing: border-box; min-width: var(--wasme-control, var(--wasme-default-control)); max-width: 100%; border: 1px solid var(--wasme-border); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); color: var(--wasme-ink); background: var(--wasme-paper); }
+.wasme-dialog .wasme-icon-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--wasme-space-2, var(--wasme-default-space-2)); }
+.wasme-dialog .wasme-icon-button[hidden] { display: none; }
+.wasme-dialog .wasme-tool-label { min-width: 0; overflow-wrap: anywhere; }
+.wasme-dialog button:hover:not(:disabled) { background: var(--wasme-background); }
+.wasme-dialog button:active:not(:disabled) { background: var(--wasme-selected); }
+.wasme-dialog button:disabled { color: var(--wasme-muted); cursor: default; opacity: .65; }
+.wasme-dialog button.wasme-primary-action { color: var(--wasme-paper); background: var(--wasme-accent); border-color: var(--wasme-accent); }
+.wasme-dialog button.wasme-primary-action:disabled { color: var(--wasme-paper); }
+.wasme-dialog button.wasme-primary-action:is(:hover, :active):not(:disabled) { background: var(--wasme-accent); filter: brightness(.9); }
+.wasme-dialog button.wasme-danger-action { color: #a21b27; }
+.wasme-dialog :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--wasme-accent); outline-offset: 0; }
+.wasme-dialog :is(input:not([type='checkbox']):not([type='file']), select, textarea):focus { border-color: var(--wasme-accent); box-shadow: 0 0 0 1px var(--wasme-accent); outline: none; outline-offset: 0; }
+.wasme-dialog :is([role='alert'], [role='status']):empty { display: none; }
+.wasme-dialog p { font-size: inherit; line-height: 1.5; overflow-wrap: anywhere; }
+.wasme-dialog label:has(> input[type='checkbox']) { display: flex; align-items: center; min-height: var(--wasme-control, var(--wasme-default-control)); }
+.wasme-command-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--wasme-space-2, var(--wasme-default-space-2)); max-height: 40dvh; overflow: auto; }
+.wasme-command-list .wasme-icon-button { justify-content: flex-start; text-align: start; }
+.wasme-template-dialog { width: min(calc(44em / var(--wasme-ui-scale)), calc(100vw - var(--wasme-space-4, var(--wasme-default-space-4)))); }
+.wasme-template-dialog .wasme-dialog-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) { .wasme-dialog { padding: var(--wasme-space-3, var(--wasme-default-space-3)); } .wasme-dialog-actions > button { flex: 1 1 auto; } .wasme-command-list, .wasme-template-dialog .wasme-dialog-fields { grid-template-columns: minmax(0, 1fr); } }
+.wasme-dialog [role='alert'] { color: #a21b27; }
+.wasme-more-tools, .wasme-menu-group { position: static; }
+.wasme-more-tools > summary, .wasme-menu-group > summary { box-sizing: border-box; display: flex; align-items: center; border: 1px solid transparent; border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); color: var(--wasme-ink); cursor: pointer; list-style: none; }
+.wasme-toolbar .wasme-menu-group > summary { min-width: max(44px, var(--wasme-toolbar-control, var(--wasme-default-toolbar-control))); min-height: max(44px, var(--wasme-toolbar-control, var(--wasme-default-toolbar-control))); }
+/* 角丸の外側も summary が受け取り、測定だけでなく四隅の操作領域を確保する。 */
+/* Để summary nhận cả phần ngoài góc bo, bảo đảm vùng kích hoạt bốn góc chứ không chỉ kích thước đo. */
+.wasme-toolbar .wasme-menu-group > summary::before { content: ''; position: absolute; inset: -1px; }
+.wasme-more-tools > summary::-webkit-details-marker, .wasme-menu-group > summary::-webkit-details-marker { display: none; }
+.wasme-more-tools > summary:hover, .wasme-more-tools[open] > summary, .wasme-menu-group > summary:hover, .wasme-menu-group[open] > summary { background: var(--wasme-paper); border-color: var(--wasme-border); }
+.wasme-more-tools > summary:focus-visible, .wasme-menu-group > summary:focus-visible { outline: 2px solid var(--wasme-accent); outline-offset: -2px; }
+.wasme-menu-group > summary::after { content: ''; width: .35em; height: .35em; border-inline-end: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); margin: 0 .2em .2em; }
+.wasme-menu-group.wasme-toolbar-group-start { position: relative; }
+.wasme-secondary-tools, .wasme-group-tools {
+  --wasme-default-menu-control: max(44px, var(--wasme-control, var(--wasme-default-control)));
+  --wasme-default-menu-width: calc(var(--wasme-default-menu-columns, 6) * var(--wasme-default-menu-control) + (var(--wasme-default-menu-columns, 6) - 1) * var(--wasme-space-1, var(--wasme-default-space-1)) + 2 * var(--wasme-space-2, var(--wasme-default-space-2)) + 2px);
+  box-sizing: border-box; position: absolute; inset-inline: var(--wasme-space-2, var(--wasme-default-space-2)); top: 100%; z-index: 2;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wasme-default-menu-control)), 1fr)); gap: var(--wasme-space-1, var(--wasme-default-space-1));
+  width: var(--wasme-default-menu-width); max-height: 55vh; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  padding: var(--wasme-space-2, var(--wasme-default-space-2)); background: var(--wasme-paper); border: 1px solid var(--wasme-border);
+  border-radius: calc(var(--wasme-radius, var(--wasme-default-radius)) + var(--wasme-space-1, var(--wasme-default-space-1)));
+  box-shadow: 0 var(--wasme-space-1, var(--wasme-default-space-1)) var(--wasme-space-2, var(--wasme-default-space-2)) rgb(0 0 0 / .06), 0 var(--wasme-space-3, var(--wasme-default-space-3)) var(--wasme-space-5, var(--wasme-default-space-5)) rgb(0 0 0 / .14);
+}
+.wasme-group-tools { --wasme-default-menu-columns: 4; z-index: 3; }
+.wasme-secondary-tools:has(> .wasme-toolbar-panel) { width: max(var(--wasme-default-menu-width), calc(20em / var(--wasme-ui-scale))); }
+.wasme-secondary-tools > .wasme-menu-group { min-width: 0; }
+.wasme-secondary-tools > .wasme-icon-button, .wasme-secondary-tools > .wasme-menu-group > summary, .wasme-group-tools > .wasme-icon-button { justify-content: center; min-width: var(--wasme-default-menu-control); min-height: var(--wasme-default-menu-control); padding: var(--wasme-space-1, var(--wasme-default-space-1)); }
+/* 角丸は見た目だけに保ち、popup の icon button の四隅もクリック可能にする。 */
+/* Giữ góc bo cho phần nhìn, đồng thời cho phép bấm cả bốn góc của nút icon trong popup. */
+.wasme-toolbar :is(.wasme-secondary-tools, .wasme-group-tools) > .wasme-icon-button::before { content: ''; position: absolute; inset: -1px; }
+.wasme-more-tools:not([open]) > .wasme-secondary-tools, .wasme-menu-group:not([open]) > .wasme-group-tools { display: none; }
+.wasme-surface [data-we-cell-selected] { outline: 2px solid var(--wasme-accent); outline-offset: -2px; background: var(--wasme-selected) !important; }
+.wasme-dialog input[type='checkbox'] { width: 1.25em; min-height: 1.25em; accent-color: var(--wasme-accent); }
+.wasme-statistics, .wasme-writing-status { display: block; padding: var(--wasme-space-2, var(--wasme-default-space-2)) var(--wasme-space-3, var(--wasme-default-space-3)); color: var(--wasme-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wasme-writing-status { --wasme-ui-scale: .875; font-size: var(--wasme-ui-size); }
+.wasme-statistics { --wasme-ui-scale: .625; margin: 0; color: var(--wasme-statistics-color); font-size: var(--wasme-statistics-size); }
+.wasme-statusbar { flex: none; min-height: var(--wasme-space-4, var(--wasme-default-space-4)); margin: 0; padding: 0; background: var(--wasme-status-background); border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.wasme-writing-status:empty { display: none; }
+.wasme-outline { padding: var(--wasme-space-3, var(--wasme-default-space-3)); border-top: 1px solid var(--wasme-border); }
+.wasme-outline h2 { margin: 0 0 var(--wasme-space-2, var(--wasme-default-space-2)); font-size: var(--wasme-body-size); }
+.wasme-outline ol { margin: 0; padding-inline-start: var(--wasme-space-4, var(--wasme-default-space-4)); }
+.wasme-outline li + li { margin-block-start: var(--wasme-space-1, var(--wasme-default-space-1)); }
+.wasme-outline button { box-sizing: border-box; display: block; width: 100%; min-width: var(--wasme-control, var(--wasme-default-control)); min-height: var(--wasme-control, var(--wasme-default-control)); padding: var(--wasme-space-2, var(--wasme-default-space-2)); border: 1px solid transparent; border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); color: var(--wasme-ink); background: transparent; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.wasme-outline button:hover { background: var(--wasme-background); border-color: var(--wasme-border); }
+.wasme-outline button:focus-visible { outline: 2px solid var(--wasme-accent); outline-offset: 2px; }
+@media print { .wasme-statistics, .wasme-writing-status, .wasme-statusbar { display: none; } }
+@media (forced-colors: active) {
+  .wasme-editor:not(.wasme-viewer):has(> .wasme-surface:focus-within, > .wasme-toolbar:focus-within) { outline: 2px solid Highlight; outline-offset: 0; }
+  .wasme-dialog :is(input:not([type='checkbox']):not([type='file']), select, textarea):focus { outline: 2px solid Highlight; outline-offset: 0; }
+  .wasme-dialog select { appearance: auto; background-image: none; }
+}
+.wasme-color-picker { display: grid; gap: var(--wasme-space-2, var(--wasme-default-space-2)); min-width: 0; font-size: inherit; line-height: 1.5; }
+.wasme-dialog .wasme-color-picker label { font: inherit; }
+.wasme-dialog .wasme-color-picker .wasme-color-search { min-height: var(--wasme-control, var(--wasme-default-control)); font-size: calc(1em / .875); }
+.wasme-dialog .wasme-color-picker p { margin: 0; font-size: inherit; }
+.wasme-color-status, .wasme-color-hint { color: var(--wasme-muted); }
+.wasme-color-list { box-sizing: border-box; position: relative; min-width: 0; max-height: min(calc(6 * var(--wasme-control, var(--wasme-default-control))), 35dvh); min-height: var(--wasme-control, var(--wasme-default-control)); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-behavior: auto; border: 1px solid var(--wasme-border); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); background: var(--wasme-paper); color: var(--wasme-ink); }
+.wasme-color-list:focus-visible { border-color: var(--wasme-accent); outline: 2px solid var(--wasme-accent); outline-offset: 0; }
+.wasme-color-option { box-sizing: border-box; display: grid; grid-template-columns: var(--wasme-space-4, var(--wasme-default-space-4)) minmax(0, 1fr) var(--wasme-icon-size, var(--wasme-default-icon-size)); align-items: center; gap: var(--wasme-space-2, var(--wasme-default-space-2)); min-width: 0; min-height: var(--wasme-control, var(--wasme-default-control)); padding: var(--wasme-space-2, var(--wasme-default-space-2)); border-inline-start: var(--wasme-space-1, var(--wasme-default-space-1)) solid transparent; cursor: pointer; }
+.wasme-color-option[hidden] { display: none; }
+.wasme-color-option:hover { background: var(--wasme-background); }
+.wasme-color-option:active { background: var(--wasme-selected); }
+.wasme-color-option[aria-selected='true'] { border-inline-start-color: var(--wasme-accent); background: var(--wasme-selected); font-weight: 600; }
+.wasme-color-list:focus-visible .wasme-color-active { outline: 2px solid var(--wasme-accent); outline-offset: -2px; }
+.wasme-color-text { min-width: 0; overflow-wrap: anywhere; }
+.wasme-color-hex { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wasme-color-swatch { box-sizing: border-box; display: block; width: var(--wasme-space-4, var(--wasme-default-space-4)); height: var(--wasme-space-4, var(--wasme-default-space-4)); border: 1px solid var(--wasme-muted); border-radius: var(--wasme-space-1, var(--wasme-default-space-1)); }
+.wasme-color-swatch-transparent { background-color: var(--wasme-paper); background-image: conic-gradient(var(--wasme-border) 25%, transparent 0 50%, var(--wasme-border) 0 75%, transparent 0); background-size: var(--wasme-space-2, var(--wasme-default-space-2)) var(--wasme-space-2, var(--wasme-default-space-2)); }
+.wasme-color-check { visibility: hidden; width: 1em; font-size: calc(1em / .875); text-align: center; }
+.wasme-color-option[aria-selected='true'] .wasme-color-check { visibility: visible; }
+
+/* 強制配色でも実際の色見本を残し、選択と focus は system color で区別する。 */
+/* Giữ màu thật của mẫu trong chế độ màu bắt buộc, dùng màu hệ thống để phân biệt chọn và focus. */
+@media (forced-colors: active) {
+  .wasme-color-swatch { forced-color-adjust: none; border-color: CanvasText; }
+  .wasme-color-swatch-transparent { background-color: #fff; background-image: conic-gradient(#808080 25%, transparent 0 50%, #808080 0 75%, transparent 0); }
+  .wasme-color-option[aria-selected='true'] { color: HighlightText; background: Highlight; border-inline-start-color: Highlight; }
+  .wasme-color-list:focus-visible, .wasme-color-list:focus-visible .wasme-color-active { outline-color: Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) { .wasme-color-list { scroll-behavior: auto; } }

@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const hash = 'a'.repeat(64);
-const paths = ['editor.js', 'view.js', 'content.js', 'editor.css', 'wasme-style.css', 'wasm/wasm_editor_bg.wasm', 'wasm/wasm_editor.js', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'types/editor/src/index.d.ts', 'types/editor/src/view.d.ts', 'types/editor/src/content.d.ts'];
-const pkg = { name: '@wasm-editor/editor', version: '0.1.0', type: 'module', exports: { '.': { import: './dist/editor.js', types: './dist/types/editor/src/index.d.ts' }, './view': { import: './dist/view.js', types: './dist/types/editor/src/view.d.ts' }, './content': { import: './dist/content.js', types: './dist/types/editor/src/content.d.ts' }, './style.css': './dist/editor.css', './wasme-style.css': './dist/wasme-style.css', './wasm/wasm_editor_bg.wasm': './dist/wasm/wasm_editor_bg.wasm' } };
+const paths = ['editor.js', 'view.js', 'content.js', 'wasme-editor.css', 'wasme-style.css', 'wasme-layout.css', 'wasme-asset-manager.css', 'wasm/wasm_editor_bg.wasm', 'wasm/wasm_editor.js', 'LICENSE', 'THIRD-PARTY-NOTICES.txt', 'types/editor/src/index.d.ts', 'types/editor/src/view.d.ts', 'types/editor/src/content.d.ts'];
+const pkg = { name: '@wasm-editor/editor', version: '0.3.0', type: 'module', exports: { '.': { import: './dist/editor.js', types: './dist/types/editor/src/index.d.ts' }, './view': { import: './dist/view.js', types: './dist/types/editor/src/view.d.ts' }, './content': { import: './dist/content.js', types: './dist/types/editor/src/content.d.ts' }, './wasme-editor.css': './dist/wasme-editor.css', './wasme-style.css': './dist/wasme-style.css', './wasm/wasm_editor_bg.wasm': './dist/wasm/wasm_editor_bg.wasm' } };
 const manifest = () => ({ version: 1, package: { name: pkg.name, version: pkg.version }, files: paths.map(path => ({ path: `src/editor/dist/${path}`, sha256: hash })) });
 
 test('package needs distinct editor/view entries, CSS, declarations, exact Wasm/glue and legal files', () => {
@@ -24,6 +24,10 @@ test('package needs distinct editor/view entries, CSS, declarations, exact Wasm/
   assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './view': { import: './dist/editor.js', types: pkg.exports['./view'].types } } }), false);
   assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './wasme-style.css': undefined } }), false);
   assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './content': undefined } }), false);
+  assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, './wasme-editor.css': undefined } }), false);
+  for (const alias of ['./style.css', './editor.css']) {
+    assert.equal(validatePackageManifest(manifest(), { ...pkg, exports: { ...pkg.exports, [alias]: './dist/wasme-editor.css' } }), false);
+  }
 });
 
 test('content graph rejects reachable editor and Wasm without rejecting unrelated editor entry', () => {
@@ -80,13 +84,14 @@ test('legal inventory covers the resolved transitive runtime graph rather than j
 const success = { exitCode: 0, signal: null, error: null };
 const reference = path => ({ path, sha256: hash });
 const guide = () => ({ version: 1, context, ...success, command: ['node', 'public-guide-example'], publicApiOnly: true,
-  guide: reference('docs/plugins/authoring.md'), example: reference('src/examples/plugin/guide-plugin.mts'),
+  guide: reference('docs/guides/plugins/plugin-authoring-en.md'), example: reference('src/examples/plugin/guide-plugin.mts'),
   runtimeReport: reference('src/tests/artifacts/plugin-guide-e2e.json'),
   assertions: ['schema-extension', 'command', 'html-roundtrip', 'destroy'].map(name => ({ name, status: 'OK', expected: true, actual: true })) });
 
 test('a plugin guide needs current executed public API assertions, not just documentation files', () => {
   assert.equal(validatePluginGuide(guide(), context), true);
-  for (const patch of [{ context: { ...context, sourceDigest: 'old' } }, { publicApiOnly: false }, { command: [] }, { exitCode: 1 }, { runtimeReport: reference('docs/plugins/output.json') }]) {
+  assert.equal(validatePluginGuide({ ...guide(), guide: reference('docs/guides/plugins/plugin-authoring-vi.md') }, context), true);
+  for (const patch of [{ context: { ...context, sourceDigest: 'old' } }, { publicApiOnly: false }, { command: [] }, { exitCode: 1 }, { guide: reference('docs/plugins/authoring.md') }, { runtimeReport: reference('docs/guides/plugins/output.json') }]) {
     assert.equal(validatePluginGuide({ ...guide(), ...patch }, context), false);
   }
   const failed = guide(); failed.assertions[1].actual = false;

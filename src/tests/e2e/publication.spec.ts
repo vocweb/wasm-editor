@@ -107,7 +107,7 @@ test('image URL snapshot and footnotes roundtrip without a publication network r
     const element = document.createElement('div'); document.body.append(element);
     const created = await window.acceptance.createEditor({ element, schema: JSON.stringify(schema), plugins: [{ id: 'language-tools' }], html: '<p><img src="/publication-pixel.svg" width="20" height="20" alt="Pixel"><span data-node-type="footnote_ref" id="ref-1" data-reference="note-1" data-footnote-number="1"><sup><a href="#note-1">1</a></sup></span></p><section data-node-type="footnote_definition" id="note-1" data-reference="ref-1" data-footnote-number="1"><p>Ghi chú</p></section>' });
     if (!created.ok) throw new Error(created.error.code);
-    await element.querySelector('img')!.decode();
+    await created.value.surface.querySelector('img')!.decode();
     const output = await created.value.getPublishedHTML();
     created.value.destroy(); element.remove(); return output;
   });

@@ -72,6 +72,7 @@ These repeat the user-scope rules on purpose: they are the ones agents skip most
 - Source-code comments answer "why it was done this way", in exactly two lines: one Japanese, one Vietnamese (full diacritics).
 - Never add the agent as co-author in commit messages. Never edit CHANGELOG.md or auto-generated files.
 - Do not push, merge, or open a PR/MR unless the user asks. If the history contains a credential, stop and tell the user before pushing.
+- Everything under `docs/guides/`, including supporting assets, is intended for public distribution. Keep internal notes and sensitive data outside that tree. Maintain integration documentation as the English/Vietnamese pair under `docs/guides/integrations/`. Use lowercase filenames throughout `docs/guides/`.
 - Fix lint errors, failing tests and flaky tests you see, even when not caused by your change.
 - Quality comes first. Never choose a patchwork or band-aid solution. Before proposing a solution, check the whole codebase to make sure it does not affect other components.
 - Before presenting a proposal or solution for the human to choose, spawn a sub-agent to critique it. The critique must answer three questions:
@@ -113,7 +114,7 @@ Creating or updating a PR/MR by any tool (`gh`, `glab`, `glab-axi`, API) means f
 3. Never claim something is verified unless you ran it. Mark non-applicable items "該当なし" with the reason and the Vietnamese line.
 4. Remove all `<!-- -->` guidance comments, write the finished body to a file, and pass it with `--body-file`. The title follows the same "Japanese - Vietnamese" form when the template says so.
 5. In Claude Code, `.claude/hooks/pr-template-guard.mjs` (wired in `.claude/settings.json`) blocks create/update commands whose body is not template-shaped. Other agents have no hook, so you must check this yourself before running the command.
-6. GitLab host is `git.smb-base.net`; run `glab-axi` through `zsh -ic` with `GITLAB_HOST=git.smb-base.net`. Never claim CI is green without a pipeline.
+6. For a non-default GitLab host, read the hostname from the repository remote and pass it via `GITLAB_HOST` when running `glab-axi` through `zsh -ic`. Keep private hostnames and credentials in local configuration rather than tracked instructions. Never claim CI is green without a pipeline.
 
 ## Agent skills
 

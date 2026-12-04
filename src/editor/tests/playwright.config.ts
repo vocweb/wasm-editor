@@ -6,7 +6,7 @@ import { packageURLs } from './package-ports';
 export default defineConfig({
   ...base,
   testDir: fileURLToPath(new URL('./', import.meta.url)),
-  testMatch: 'package.spec.ts',
+  testMatch: ['package.spec.ts', 'sdk-isolation.spec.ts'],
   outputDir: fileURLToPath(new URL('../../tests/artifacts/package-e2e', import.meta.url)),
   use: { ...base.use, baseURL: packageURLs.html },
   webServer: [

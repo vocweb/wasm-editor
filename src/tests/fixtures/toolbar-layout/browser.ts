@@ -10,6 +10,19 @@ import { createMentionsEditor } from '../../../examples/host-integration/src/men
 import one from './one-row.json';
 import two from './two-rows.json';
 import three from './three-rows.json';
+import type { ToolbarMenuGroup } from '../../../browser/src/ui/toolbar-layout';
+
+export async function mountGroups(element: HTMLElement, count: 1 | 2 | 3, minimal = false) {
+  const plugins = minimal ? defaultPlugins().filter(plugin => plugin.id === 'search') : defaultPlugins();
+  const rows: (string | ToolbarMenuGroup)[][][] = [[['undo', 'redo']]];
+  if (count === 3) rows.push([['fullViewport']]);
+  if (count > 1) rows.push([[]]);
+  rows.at(-1)![0]!.push(
+    { id: 'formatTools', label: 'Format group', icon: 'bold', items: ['bold', 'italic', 'search', 'pageLayout'] },
+    { id: 'missingTools', label: 'Missing group', icon: 'insertImage', items: ['assets'] },
+  );
+  return createEditor({ element, html: '<p>Alpha bravo</p>', plugins: [...plugins, toolbarLayoutPlugin(plugins, rows)], toolbar: minimal ? ['undo', 'redo'] : defaultToolbar });
+}
 
 export async function mount(element: HTMLElement, count: 1 | 2 | 3, minimal = false) {
   const plugins = defaultPlugins();

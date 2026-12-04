@@ -1,0 +1,6 @@
+{
+  "name": "wasme-packed-php-consumer",
+  "private": true,
+  "type": "module",
+  "dependencies": {}
+}

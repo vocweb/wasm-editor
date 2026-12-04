@@ -2,6 +2,7 @@ import type { Change, NodeRecord, NodeView, Plugin, Position, Schema, Selection,
 import { cellRange, tableGrid, type TableGrid } from '../api/table';
 import { applyPresentationRule, decoratePresentation, presentationElement, presentationMarks } from '../content/presentation';
 import { buildContentMediaCard } from '../content/media';
+import { disposeAll, nativeSelection, ownsFocus, selectionEndpoints } from '../dom-context';
 
 export interface Rendered { record: NodeRecord; children: Rendered[]; readonly outer: HTMLElement; readonly content: HTMLElement; readonly text: Text | null; path: number[] }
 export interface RenderRange { readonly parentPath: readonly number[]; readonly from: number; readonly to: number; readonly left: ChildNode | null; readonly right: ChildNode | null }
@@ -29,9 +30,11 @@ export class Renderer {
     }
     this.nodeViews = nodeViews;
     this.readOnly = !editable;
-    this.root = this.forest(view.document, [])[0]!;
-    if (!this.root || this.root.record.kind !== schema.root) throw new Error('INVALID_VIEW');
-    element.replaceChildren(this.root.outer);
+    try {
+      this.root = this.forest(view.document, [])[0]!;
+      if (!this.root || this.root.record.kind !== schema.root) throw new Error('INVALID_VIEW');
+      element.replaceChildren(this.root.outer);
+    } catch (error) { try { this.destroy(); } catch (cleanup) { console.error('Wasm Editor cleanup failed', cleanup); } throw error; }
   }
   setReadOnly(value: boolean): void {
     if (this.readOnly === value) return;
@@ -194,10 +197,14 @@ export class Renderer {
     if (cleanup) this.nodeCleanups.set(node, cleanup);
   }
   private releaseNode(node: Rendered): void {
-    this.nodeCleanups.get(node)?.(); this.nodeCleanups.delete(node);
-    for (const child of node.children) this.releaseNode(child);
+    const cleanup = this.nodeCleanups.get(node); this.nodeCleanups.delete(node);
+    disposeAll([...(cleanup ? [cleanup] : []), ...node.children.map(child => () => this.releaseNode(child))]);
   }
-  destroy(): void { for (const cleanup of this.nodeCleanups.values()) cleanup(); this.nodeCleanups.clear(); }
+  destroy(): void {
+    const cleanups = [...this.nodeCleanups.values()]; this.nodeCleanups.clear();
+    try { disposeAll(cleanups); }
+    finally { this.codeDirty.clear(); this.selectedCells.clear(); if (this.root) { this.root.children.length = 0; this.root.outer.replaceChildren(); } }
+  }
   private taskCheckbox(node: Rendered): void {
     let checkbox = node.outer.querySelector<HTMLInputElement>(':scope > input[data-we-task]');
     if (this.schema.nodes[node.record.kind]?.html.tag !== 'li' || node.record.attributes.checked === undefined) { checkbox?.remove(); return; }
@@ -285,8 +292,8 @@ export class Renderer {
   }
   selection(): Selection | null {
     if (this.cellSelection) return this.cellSelection;
-    const selection = this.element.ownerDocument.getSelection();
-    if (!selection?.anchorNode || !selection.focusNode) return null;
+    const selection = selectionEndpoints(this.element);
+    if (!selection) return null;
     const anchor = this.point(selection.anchorNode, selection.anchorOffset);
     const head = this.point(selection.focusNode, selection.focusOffset);
     return anchor && head ? { type: 'text', anchor, head } : null;
@@ -326,8 +333,9 @@ export class Renderer {
       if (!position) throw new Error('INVALID_POSITION');
       anchor = position; head = position;
     } else { anchor = selection.anchor; head = selection.head; }
+    if (!ownsFocus(this.element)) return;
     const [anchorNode, anchorOffset] = this.domPoint(anchor);
     const [headNode, headOffset] = this.domPoint(head);
-    this.element.ownerDocument.getSelection()?.setBaseAndExtent(anchorNode, anchorOffset, headNode, headOffset);
+    nativeSelection(this.element)?.setBaseAndExtent(anchorNode, anchorOffset, headNode, headOffset);
   }
 }

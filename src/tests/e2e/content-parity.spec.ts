@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import { fileURLToPath } from 'node:url';
 import type { ContentMount } from '../../browser/src/content/mount';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 declare global { interface Window { parityMount: ContentMount } }
 
@@ -21,7 +24,7 @@ for (const width of [1440, 375]) for (const direction of ['ltr', 'rtl']) test(`c
   });
   // native の綴り装飾を比較から外し、内容の pixel oracle は一切緩めない。
   // Loại trang trí chính tả native khỏi phép so sánh, không nới oracle pixel của nội dung.
-  await page.evaluate(async () => { window.acceptance.editor.surface.spellcheck = false; document.getSelection()?.removeAllRanges(); (document.activeElement as HTMLElement)?.blur(); await document.fonts.ready; });
+  await page.evaluate(async () => { window.acceptance.editor.surface.spellcheck = false; window.editorDom.selection(window.acceptance.editor.surface)?.removeAllRanges(); (window.editorDom.active() as HTMLElement)?.blur(); await document.fonts.ready; });
   const before = await editorRoot.locator('#parity-text').screenshot({ path: info.outputPath('editor-text.png') });
   const data = await page.evaluate(async ({ mountUrl, stylesheetUrl }) => {
     const { mountContent } = await import(mountUrl) as typeof import('../../browser/src/content/mount');

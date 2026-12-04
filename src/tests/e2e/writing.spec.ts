@@ -12,7 +12,7 @@ async function tool(page: Page, name: string, value?: string) {
 test('statistics stay in an edge-to-edge bottom status bar at every viewport and in full viewport', async ({ page }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport); await open(page, '<p>Xin chào!</p>');
-    const statistics = page.getByLabel('Document statistics'), statusbar = page.locator('#editor > .we-statusbar');
+    const statistics = page.getByLabel('Document statistics'), statusbar = page.locator('#editor .wasme-editor > .wasme-statusbar');
     await expect(statistics).toHaveText('2 words · 9 characters');
     await expect(statistics).toHaveCSS('font-size', '10px');
     await expect(statistics).toHaveCSS('color', 'rgb(112, 112, 112)');
@@ -28,7 +28,7 @@ test('statistics stay in an edge-to-edge bottom status bar at every viewport and
     await verifyEdges();
     const expand = page.getByRole('button', { name: 'Expand editor', exact: true, includeHidden: true });
     await revealTool(expand); await expand.click();
-    await expect(page.locator('#editor')).toHaveClass(/we-full-viewport/);
+    await expect(page.locator('#editor .wasme-editor')).toHaveClass(/wasme-full-viewport/);
     await verifyEdges();
     await surface(page).press('End'); await page.keyboard.type(' More');
     await expect(statistics).toHaveText('3 words · 14 characters');

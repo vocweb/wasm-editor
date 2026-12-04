@@ -1,9 +1,13 @@
 import { createEditor } from '../sdk/editor.js';
 
-const result = await createEditor({ element: document.querySelector('#editor'), html: '<p>Publish this text</p>', label: 'Publish document', toolbar: ['bold', 'italic', 'undo'] });
-const status = document.querySelector('#status'), publish = document.querySelector('#publish'), read = document.querySelector('#read');
+const wrapper = document.body, controller = new AbortController();
+let editor;
+window.addEventListener('pagehide', () => { controller.abort(); editor?.destroy(); }, { once: true });
+const result = await createEditor({ element: wrapper.querySelector('#editor'), html: '<p>Publish this text</p>', label: 'Publish document', toolbar: ['bold', 'italic', 'undo'], signal: controller.signal });
+const status = wrapper.querySelector('#status'), publish = wrapper.querySelector('#publish'), read = wrapper.querySelector('#read');
 if (!result.ok) status.textContent = result.error.code;
 else {
+  editor = result.value;
   status.textContent = 'Ready'; publish.disabled = false;
   publish.addEventListener('click', async () => {
     const published = await result.value.getPublishedHTML();
@@ -12,6 +16,5 @@ else {
     const saved = await response.json();
     if (!response.ok) { status.textContent = saved.error; return; }
     read.href = `./static?id=${saved.id}`; read.hidden = false; status.textContent = 'Saved';
-  });
-  window.addEventListener('pagehide', () => result.value.destroy(), { once: true });
+  }, { signal: controller.signal });
 }

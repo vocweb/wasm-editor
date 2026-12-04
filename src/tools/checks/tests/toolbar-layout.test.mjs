@@ -8,10 +8,34 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, createServer } from 'vite';
 import { checkToolbarLayout, readToolbarLayoutProfile, validateToolbarLayout } from '../toolbar-layout.mjs';
 import { toolbarLayoutProfile } from '../../build/toolbar-layout-profile.mjs';
+import { defaultToolbar } from '../../../editor/src/toolbar.ts';
+import { toolbarControls } from '../../../browser/src/ui/toolbar-catalog.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const single = id => ({ rows: [[[id]]] });
 const select = name => JSON.stringify({ layoutProfile: name });
+const menu = (id, items, overrides = {}) => ({ id, label: 'Text group', icon: 'bold', items, ...overrides });
+const grouped = group => ({ rows: [[[group]]] });
+const supportedIds = [...new Set([...defaultToolbar, ...Object.values(toolbarControls).flat()])];
+const listGroup = {
+  id: 'listTools',
+  label: 'List group',
+  icon: 'bulletList',
+  items: ['multilevelList', 'listStyle', 'listStart', 'listReversed', 'listContinue', 'listRestart', 'toggleTask', 'listIndent', 'listOutdent'],
+};
+const tableGroup = {
+  id: 'tableTools',
+  label: 'Table group',
+  icon: 'insertTable',
+  items: [
+    'addRowBefore', 'addRowAfter', 'addColumnBefore', 'addColumnAfter', 'deleteRow', 'deleteColumn',
+    'selectRow', 'selectColumn', 'selectTable', 'mergeCells', 'splitCells', 'headerRow', 'headerColumn',
+    'headerScope', 'tableCaption', 'tableLayout', 'tableAlign', 'cellAlign', 'cellVerticalAlign',
+    'tableWidth', 'tableHeight', 'cellWidth', 'cellHeight', 'columnWidth', 'tableBorderWidth',
+    'cellBorderWidth', 'tableBorderStyle', 'cellBorderStyle', 'tableBorderColor', 'cellBorderColor',
+    'tableBackground', 'cellBackground',
+  ],
+};
 const defaultLayout = {
   showOutline: false,
   showDocumentMinimap: false,
@@ -27,11 +51,11 @@ const defaultLayout = {
       ['textColor', 'backgroundColor', 'highlight'],
       ['superscript', 'subscript', 'inlineCode'],
       ['alignment', 'lineHeight'],
-      ['bulletList', 'orderedList', 'taskList'],
+      ['bulletList', 'orderedList', 'taskList', listGroup],
       ['outdent', 'indent'],
     ],
     [
-      ['link', 'insertImage', 'insertTable', 'insertEmbed'],
+      ['link', 'insertImage', 'insertTable', tableGroup, 'insertEmbed'],
       ['quote', 'codeBlock', 'horizontalRule', 'insertCharacter'],
       ['search', 'sourceEdit'],
       ['fullViewport'],
@@ -108,6 +132,42 @@ test('accepts standalone controls from every catalog owner without an instance p
   assert.equal(validateToolbarLayout(layout), layout);
 });
 
+for (const [name, layout] of [
+  ['a toolbar group mixed with controls on row 1', { rows: [[['bold', menu('textTools', ['italic', 'underline']), 'strike']]] }],
+  ['a toolbar group on row 2', { rows: [[['undo']], [['bold'], [menu('textTools', ['italic'])]]] }],
+  ['a toolbar group after a direct control on row 3', { rows: [[['undo']], [['redo']], [['insertTable', menu('gridTools', ['mergeCells', 'splitCells'], { icon: 'insertTable' })]]] }],
+  ['several toolbar groups across rows', { rows: [
+    [[menu('textTools', ['italic'])]],
+    [[menu('scriptTools', ['superscript', 'subscript'], { icon: 'superscript' }), 'bold']],
+    [[menu('gridTools', ['mergeCells'], { icon: 'insertTable' })]],
+  ] }],
+  ['a toolbar group icon that reuses a control placed directly', { rows: [[['bold', menu('textTools', ['italic'], { icon: 'bold' })]]] }],
+]) {
+  test(`accepts ${name}`, () => {
+    assert.equal(validateToolbarLayout(layout), layout);
+  });
+}
+
+test('validates toolbar groups against the supplied control set while keeping group IDs distinct', () => {
+  const supported = new Set(['customControl', 'otherControl']);
+  const custom = overrides => ({ id: 'customTools', label: 'Custom', icon: 'customControl', items: ['otherControl'], ...overrides });
+  const layout = { rows: [[[custom({}), 'customControl']]] };
+  assert.equal(validateToolbarLayout(layout, supported), layout);
+  for (const [group, expected] of [
+    [custom({ icon: 'bold' }), /rows\[0\]\[0\]\[0\]\.icon: "bold" must be a supported toolbar control ID/],
+    [custom({ items: ['bold'] }), /rows\[0\]\[0\]\[0\]\.items\[0\]: unsupported toolbar control ID "bold"/],
+    [custom({ id: 'customControl' }), /rows\[0\]\[0\]\[0\]\.id: toolbar group ID "customControl" collides/],
+    [custom({ id: 'bold' }), /rows\[0\]\[0\]\[0\]\.id: toolbar group ID "bold" collides/],
+    [custom({ id: 'proofing' }), /rows\[0\]\[0\]\[0\]\.id: toolbar group ID "proofing" collides/],
+  ]) {
+    assert.throws(() => validateToolbarLayout(grouped(group), supported), expected);
+  }
+  assert.throws(
+    () => validateToolbarLayout(grouped(menu('textTools', ['bold'], { icon: 'proofing' })), new Set(['bold', 'proofing'])),
+    /rows\[0\]\[0\]\[0\]\.icon: "proofing" must be a supported toolbar control ID/,
+  );
+});
+
 for (const [name, layout, expected] of [
   ['null layout', null, /toolbar layout.*object/i],
   ['array layout', [], /toolbar layout.*object/i],
@@ -130,6 +190,39 @@ for (const [name, layout, expected] of [
   ['duplicate within group', { rows: [[['bold', 'bold']]] }, /rows\[0\]\[0\]\[1\].*bold.*rows\[0\]\[0\]\[0\]/],
   ['duplicate across groups', { rows: [[['bold'], ['bold']]] }, /rows\[0\]\[1\]\[0\].*bold.*rows\[0\]\[0\]\[0\]/],
   ['duplicate across rows', { rows: [[['bold']], [['bold']]] }, /rows\[1\]\[0\]\[0\].*bold.*rows\[0\]\[0\]\[0\]/],
+  ['an array row element', single(['bold']), /rows\[0\]\[0\]\[0\] must be a non-empty string control ID or a toolbar group object/],
+  ['a boolean row element', single(true), /rows\[0\]\[0\]\[0\] must be a non-empty string control ID or a toolbar group object/],
+  ['a toolbar group with an unknown key', grouped({ ...menu('textTools', ['italic']), title: 'Text' }), /rows\[0\]\[0\]\[0\]: unknown toolbar group key "title"/],
+  ['a toolbar group with a misspelled items key', grouped({ id: 'textTools', label: 'Text', icon: 'bold', item: ['italic'] }), /rows\[0\]\[0\]\[0\]: unknown toolbar group key "item"/],
+  ['a toolbar group without an id', grouped({ label: 'Text', icon: 'bold', items: ['italic'] }), /rows\[0\]\[0\]\[0\]\.id must be a non-empty string/],
+  ['a toolbar group with an empty id', grouped(menu('', ['italic'])), /rows\[0\]\[0\]\[0\]\.id must be a non-empty string/],
+  ['a toolbar group with a padded id', grouped(menu(' textTools ', ['italic'])), /rows\[0\]\[0\]\[0\]\.id must be .*whitespace/],
+  ['a toolbar group with a numeric id', grouped(menu(1, ['italic'])), /rows\[0\]\[0\]\[0\]\.id must be a non-empty string/],
+  ['a toolbar group id that collides with a control', grouped(menu('bold', ['italic'])), /rows\[0\]\[0\]\[0\]\.id: toolbar group ID "bold" collides/],
+  ['a toolbar group id that collides with a panel', grouped(menu('proofing', ['italic'])), /rows\[0\]\[0\]\[0\]\.id: toolbar group ID "proofing" collides/],
+  ['duplicate toolbar group ids within a cluster', { rows: [[[menu('textTools', ['italic']), menu('textTools', ['underline'])]]] }, /rows\[0\]\[0\]\[1\]\.id: duplicate toolbar group ID "textTools"; first used at rows\[0\]\[0\]\[0\]\.id/],
+  ['duplicate toolbar group ids across rows', { rows: [[[menu('textTools', ['italic'])]], [[menu('textTools', ['underline'])]]] }, /rows\[1\]\[0\]\[0\]\.id: duplicate toolbar group ID "textTools"; first used at rows\[0\]\[0\]\[0\]\.id/],
+  ['a toolbar group without a label', grouped({ id: 'textTools', icon: 'bold', items: ['italic'] }), /rows\[0\]\[0\]\[0\]\.label must be a non-empty string/],
+  ['a toolbar group with a blank label', grouped(menu('textTools', ['italic'], { label: '  ' })), /rows\[0\]\[0\]\[0\]\.label must be a non-empty string/],
+  ['a toolbar group with a non-string label', grouped(menu('textTools', ['italic'], { label: ['Text'] })), /rows\[0\]\[0\]\[0\]\.label must be a non-empty string/],
+  ['a toolbar group without an icon', grouped({ id: 'textTools', label: 'Text', items: ['italic'] }), /rows\[0\]\[0\]\[0\]\.icon: undefined must be a supported toolbar control ID/],
+  ['a toolbar group with an unsupported icon', grouped(menu('textTools', ['italic'], { icon: 'notAnIcon' })), /rows\[0\]\[0\]\[0\]\.icon: "notAnIcon"/],
+  ['a toolbar group icon naming a menu-only panel', grouped(menu('textTools', ['italic'], { icon: 'proofing' })), /rows\[0\]\[0\]\[0\]\.icon: "proofing"/],
+  ['a toolbar group icon given as markup', grouped(menu('textTools', ['italic'], { icon: '<svg></svg>' })), /rows\[0\]\[0\]\[0\]\.icon: "<svg><\/svg>"/],
+  ['a toolbar group icon given as an object', grouped(menu('textTools', ['italic'], { icon: { id: 'bold' } })), /rows\[0\]\[0\]\[0\]\.icon: \{"id":"bold"\}/],
+  ['a toolbar group without items', grouped({ id: 'textTools', label: 'Text', icon: 'bold' }), /rows\[0\]\[0\]\[0\]\.items must be a non-empty array/],
+  ['a toolbar group with empty items', grouped(menu('textTools', [])), /rows\[0\]\[0\]\[0\]\.items must be a non-empty array/],
+  ['a toolbar group with string items', grouped(menu('textTools', 'italic')), /rows\[0\]\[0\]\[0\]\.items must be a non-empty array/],
+  ['a toolbar group with a non-string item', grouped(menu('textTools', ['italic', 1])), /rows\[0\]\[0\]\[0\]\.items\[1\] must be a non-empty string control ID/],
+  ['a toolbar group with a blank item', grouped(menu('textTools', ['  '])), /rows\[0\]\[0\]\[0\]\.items\[0\] must be a non-empty string control ID/],
+  ['a nested toolbar group object', grouped(menu('textTools', [menu('innerTools', ['italic'])])), /rows\[0\]\[0\]\[0\]\.items\[0\]: nested toolbar groups are not allowed/],
+  ['a nested array inside toolbar group items', grouped(menu('textTools', [['italic']])), /rows\[0\]\[0\]\[0\]\.items\[0\]: nested toolbar groups are not allowed/],
+  ['an unknown ID inside a toolbar group', grouped(menu('textTools', ['italic', 'notAToolbarControl'])), /rows\[0\]\[0\]\[0\]\.items\[1\]: unsupported toolbar control ID "notAToolbarControl"/],
+  ['an unknown ID inside a deep toolbar group', { rows: [[['undo']], [['redo'], ['bold'], ['italic'], ['underline', 'strike', 'superscript', menu('textTools', ['notAToolbarControl'])]]] }, /rows\[1\]\[3\]\[3\]\.items\[0\]: unsupported toolbar control ID "notAToolbarControl"/],
+  ['a duplicate inside one toolbar group', grouped(menu('textTools', ['italic', 'italic'])), /rows\[0\]\[0\]\[0\]\.items\[1\]: duplicate toolbar control ID "italic"; first used at rows\[0\]\[0\]\[0\]\.items\[0\]$/],
+  ['a toolbar group item already placed directly', { rows: [[['italic', menu('textTools', ['italic'])]]] }, /rows\[0\]\[0\]\[1\]\.items\[0\]: duplicate toolbar control ID "italic"; first used at rows\[0\]\[0\]\[0\]$/],
+  ['a direct control already placed in a toolbar group', { rows: [[[menu('textTools', ['italic'])]], [['italic']]] }, /rows\[1\]\[0\]\[0\]: duplicate toolbar control ID "italic"; first used at rows\[0\]\[0\]\[0\]\.items\[0\]$/],
+  ['the same control in two toolbar groups', { rows: [[[menu('textTools', ['italic'])]], [[menu('moreTools', ['italic'])]]] }, /rows\[1\]\[0\]\[0\]\.items\[0\]: duplicate toolbar control ID "italic"; first used at rows\[0\]\[0\]\[0\]\.items\[0\]$/],
 ]) {
   test(`rejects ${name} with the offending field and ID when present`, () => {
     assert.throws(() => validateToolbarLayout(layout), expected);
@@ -152,11 +245,74 @@ for (const id of [
   });
 }
 
+for (const id of ['importOfficeContent', 'proofing', 'insertMention', 'cancelImport', 'applyProofing', 'apply', 'findNext']) {
+  test(`rejects menu-only panel or internal control ${id} inside a toolbar group`, () => {
+    assert.throws(() => validateToolbarLayout(grouped(menu('textTools', [id]))), error => {
+      assert.ok(error.message.startsWith('rows[0][0][0].items[0]: '));
+      assert.ok(error.message.includes(`"${id}"`));
+      assert.match(error.message, /menu-only/i);
+      return true;
+    });
+  });
+}
+
 test('reads the approved three-row default selected by the real editor config', async () => {
   assert.deepEqual(JSON.parse(await readFile(join(root, 'src/editor/config/editor.json'), 'utf8')), { layoutProfile: 'default.json' });
   assert.deepEqual(await checkToolbarLayout(root), defaultLayout);
   assert.deepEqual(await readToolbarLayoutProfile(root), { file: join(root, 'src/editor/config/layout/default.json'), layout: defaultLayout });
 });
+
+test('validates the default List and Table groups by position and exact members', async () => {
+  const layout = JSON.parse(await readFile(join(root, 'src/editor/config/layout/default.json'), 'utf8'));
+  assert.deepEqual(layout.rows[1][3], ['bulletList', 'orderedList', 'taskList', listGroup]);
+  assert.deepEqual(layout.rows[2][0], ['link', 'insertImage', 'insertTable', tableGroup, 'insertEmbed']);
+  assert.equal(listGroup.items.length, 9);
+  assert.equal(tableGroup.items.length, 32);
+});
+
+function catalogRows(markdown, file) {
+  const start = markdown.search(/^## 9\. /m);
+  const end = markdown.search(/^## 10\. /m);
+  assert.ok(start >= 0 && end > start, `${file}: section 9 must precede section 10`);
+  const rows = [];
+  let columns;
+  for (const line of markdown.slice(start, end).split('\n')) {
+    if (!line.startsWith('|')) {
+      columns = undefined;
+      continue;
+    }
+    const cells = line.trim().replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+    if (columns === undefined) {
+      columns = cells;
+      continue;
+    }
+    if (cells.every(cell => /^:?-+:?$/.test(cell))) continue;
+    const idColumn = columns.indexOf('ID');
+    const defaultColumn = columns.indexOf('Default profile');
+    assert.ok(idColumn >= 0 && defaultColumn >= 0, `${file}: catalog table "${columns.join(' | ')}" needs ID and Default profile columns`);
+    const id = /^`([^`]+)`$/.exec(cells[idColumn])?.[1];
+    assert.ok(id !== undefined, `${file}: catalog row ${JSON.stringify(line)} must name one ID in code formatting`);
+    rows.push([id, cells[defaultColumn].replace(/^`(.*)`$/, '$1')]);
+  }
+  return rows;
+}
+
+for (const [language, row, none] of [['en', 'Row', 'No'], ['vi', 'Hàng', 'Không']]) {
+  test(`validates the ${language} button catalog against supported IDs and the real default profile`, async () => {
+    const file = join(root, `docs/guides/README-${language}.md`);
+    const rows = catalogRows(await readFile(file, 'utf8'), file);
+    assert.deepEqual(rows.map(([id]) => id).sort(), [...supportedIds].sort());
+    const layout = validateToolbarLayout(JSON.parse(await readFile(join(root, 'src/editor/config/layout/default.json'), 'utf8')));
+    const expected = new Map(supportedIds.map(id => [id, none]));
+    for (const [rowIndex, clusters] of layout.rows.entries()) {
+      for (const item of clusters.flat()) {
+        if (typeof item === 'string') expected.set(item, `${row} ${rowIndex + 1}`);
+        else for (const id of item.items) expected.set(id, `${row} ${rowIndex + 1} > ${item.label}`);
+      }
+    }
+    assert.deepEqual(Object.fromEntries(rows), Object.fromEntries(expected));
+  });
+}
 
 test('applies only the selected profile without merging the default or validating unselected files', async t => {
   const { sandbox, configFile, layoutDirectory } = await profileSandbox(t, {
@@ -237,6 +393,7 @@ for (const [name, content, expected] of [
   ['duplicate ID', JSON.stringify({ rows: [[['bold'], ['bold']]] }), /rows\[0\]\[1\]\[0\].*bold.*rows\[0\]\[0\]\[0\]/],
   ['menu-only ID', JSON.stringify(single('proofing')), /rows\[0\]\[0\]\[0\].*"proofing".*menu-only/],
   ['non-boolean panel option', JSON.stringify({ ...single('bold'), showOutline: 'false' }), /showOutline must be a boolean/],
+  ['invalid toolbar group', JSON.stringify({ rows: [[['bold', menu('textTools', ['bold'])]]] }), /rows\[0\]\[0\]\[1\]\.items\[0\].*"bold".*rows\[0\]\[0\]\[0\]/],
 ]) {
   test(`rejects a selected profile with ${name} and reports the profile path`, async t => {
     const { sandbox, layoutDirectory } = await profileSandbox(t, { 'default.json': defaultLayout, 'selected.json': content }, select('selected.json'));

@@ -4,13 +4,13 @@ import { toolbarControls } from '../../../browser/src/ui/toolbar-catalog';
 import { focusToolbarOpener, registerToolbarControl } from '../../../browser/src/ui/toolbar-layout';
 import type { Result } from '../../../browser/src/api/types';
 import type { Asset, AssetManager, AssetOptions, AssetTransform } from './contract';
-import './ui.css';
+import { ownsFocus } from '../../../browser/src/dom-context';
 
 export function mountAssetManager(editor: Editor, manager: AssetManager): () => void {
   const document = editor.element.ownerDocument;
   const lifetime = new AbortController();
   const opener = document.createElement('button');
-  opener.type = 'button'; setToolbarControl(opener, 'assets', 'Assets'); opener.classList.add('we-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
+  opener.type = 'button'; setToolbarControl(opener, 'assets', 'Assets'); opener.classList.add('wasme-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
   opener.dataset.assetManager = '';
   let closeActive: (() => void) | undefined;
   let disposed = false;
@@ -32,20 +32,20 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     let selected: Asset | undefined;
     let cursor: string | undefined;
     const dialog = document.createElement('dialog');
-    dialog.className = 'we-dialog we-asset-dialog'; dialog.setAttribute('aria-label', 'Asset manager');
+    dialog.className = 'wasme-dialog wasme-asset-dialog'; dialog.setAttribute('aria-label', 'Asset manager');
     const heading = document.createElement('h2'); heading.textContent = 'Assets';
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const error = document.createElement('p'); error.setAttribute('role', 'alert');
     const diagnostics = document.createElement('p');
     const progress = document.createElement('progress'); progress.hidden = true; progress.setAttribute('aria-label', 'Asset task progress');
-    const results = document.createElement('ul'); results.className = 'we-asset-results'; results.setAttribute('aria-label', 'Available assets');
+    const results = document.createElement('ul'); results.className = 'wasme-asset-results'; results.setAttribute('aria-label', 'Available assets');
     const searchForm = document.createElement('form');
     const searchLabel = document.createElement('label'); searchLabel.textContent = 'Search assets';
     const search = document.createElement('input'); search.type = 'search'; search.setAttribute('aria-label', 'Search assets'); searchLabel.append(search);
     const searchButton = document.createElement('button'); searchButton.type = 'submit'; setToolbarControl(searchButton, 'search', 'Search', true); searchButton.disabled = !manager.capabilities.search;
-    const searchActions = document.createElement('div'); searchActions.className = 'we-dialog-actions'; searchActions.append(searchButton);
+    const searchActions = document.createElement('div'); searchActions.className = 'wasme-dialog-actions'; searchActions.append(searchButton);
     searchForm.append(searchLabel, searchActions);
-    const actionBar = document.createElement('div'); actionBar.className = 'we-asset-actions we-dialog-actions';
+    const actionBar = document.createElement('div'); actionBar.className = 'wasme-asset-actions wasme-dialog-actions';
     const fields = document.createElement('fieldset');
     const legend = document.createElement('legend'); legend.textContent = 'Selected asset'; fields.append(legend);
     const metadata = document.createElement('p'); metadata.textContent = 'Select an asset from the results or host picker.';
@@ -61,7 +61,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     };
     const name = input(fields, 'Asset name');
     const alt = input(fields, 'Alternative text');
-    const selectedActions = document.createElement('div'); selectedActions.className = 'we-asset-actions we-dialog-actions'; fields.append(selectedActions);
+    const selectedActions = document.createElement('div'); selectedActions.className = 'wasme-asset-actions wasme-dialog-actions'; fields.append(selectedActions);
     const variantResults = document.createElement('ul'); variantResults.setAttribute('aria-label', 'Asset variants');
     const isWritable = () => {
       const current = editor.getCommandState('insertAssetImage');
@@ -147,7 +147,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
         results.replaceChildren(); nextPage.disabled = true;
       });
     }, false);
-    remove.classList.add('we-danger-action');
+    remove.classList.add('wasme-danger-action');
     const transforms = document.createElement('details');
     const transformHeading = document.createElement('summary'); transformHeading.textContent = 'Transform image'; transforms.append(transformHeading);
     const transformKind = document.createElement('select'); transformKind.setAttribute('aria-label', 'Image transformation');
@@ -164,7 +164,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     for (const value of ['horizontal', 'vertical']) { const option = document.createElement('option'); option.value = value; option.textContent = value; axis.append(option); }
     transforms.append(axis);
     const quality = input(transforms, 'Compression quality (0 to 1)', 'number', '0.8'); quality.min = '0'; quality.max = '1'; quality.step = '0.01';
-    const transformActions = document.createElement('div'); transformActions.className = 'we-dialog-actions'; transforms.append(transformActions);
+    const transformActions = document.createElement('div'); transformActions.className = 'wasme-dialog-actions'; transforms.append(transformActions);
     const applyTransform = button(transformActions, 'transformAsset', 'Apply transformation', () => {
       if (!selected) return;
       let operation: AssetTransform;
@@ -186,7 +186,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     fields.append(transforms);
     const variants = document.createElement('details'); const variantsHeading = document.createElement('summary'); variantsHeading.textContent = 'Responsive variants'; variants.append(variantsHeading);
     const widths = input(variants, 'Variant widths in pixels (comma separated)', 'text', '320,640,1280');
-    const variantActions = document.createElement('div'); variantActions.className = 'we-dialog-actions'; variants.append(variantActions);
+    const variantActions = document.createElement('div'); variantActions.className = 'wasme-dialog-actions'; variants.append(variantActions);
     const createVariants = button(variantActions, 'createVariants', 'Create variants', () => {
       if (!selected) return;
       const values = widths.value.split(',').map(value => Number(value.trim()));
@@ -195,7 +195,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
       void task('Creating variants', options => manager.variants(source.id, values.map(value => ({ name: `${value}w`, width: value })), options), created => choose({ ...source, variants: created }));
     }, false);
     variants.append(variantResults); fields.append(variants);
-    const footer = document.createElement('div'); footer.className = 'we-dialog-actions';
+    const footer = document.createElement('div'); footer.className = 'wasme-dialog-actions';
     const insert = button(footer, 'insertAssetImage', 'Insert image', () => {
       if (!selected || stale || !isWritable()) return;
       const current = editor.getSelection();
@@ -207,7 +207,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
       if (!result.ok) { error.textContent = `${result.error.code}: ${result.error.message}`; return; }
       close(false);
     }, false);
-    insert.classList.add('we-primary-action');
+    insert.classList.add('wasme-primary-action');
     button(footer, 'close', 'Close', () => close());
     const unsubscribe = editor.on('documentChange', () => {
       if (!open) return;
@@ -216,9 +216,10 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     const unsubscribeState = editor.on('commandStateChange', () => { if (open) updateSelected(); });
     function close(restore = true): void {
       if (!open) return;
+      const restoreFocus = !disposed && ownsFocus(dialog);
       open = false; epoch++; session.abort(); manager.cancel('asset-manager-ui'); unsubscribe(); unsubscribeState();
       dialog.close(); dialog.remove(); closeActive = undefined;
-      if (!disposed) {
+      if (restoreFocus) {
         if (restore && !stale && isWritable()) {
           const current = editor.getSelection();
           if (current.ok && current.value.revision === selection.revision) editor.dispatch({ version: 1, revision: current.value.revision, kind: 'command', timestampMs: Date.now(), steps: [], selection: selection.selection });
@@ -231,7 +232,7 @@ export function mountAssetManager(editor: Editor, manager: AssetManager): () => 
     searchForm.addEventListener('submit', event => { event.preventDefault(); if (manager.capabilities.search && search.value.trim()) browse(); else if (manager.capabilities.list && !search.value.trim()) browse(); }, { signal: session.signal });
     dialog.append(heading, searchForm, upload, actionBar, status, progress, error, diagnostics, results, fields, footer);
     bindToolbarTooltip(dialog, session.signal);
-    editor.element.append(dialog); dialog.showModal(); search.focus();
+    editor.ui.append(dialog); dialog.showModal(); search.focus();
     browseButton.disabled = !manager.capabilities.list;
     if (manager.capabilities.list) browse();
     else status.textContent = 'Use the host picker or upload a new asset. Unconfigured capabilities are unavailable.';

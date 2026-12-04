@@ -1,6 +1,6 @@
 # Bắt đầu nhanh
 
-[English](QUICKSTART-en.md) | [Tiếng Việt](QUICKSTART-vi.md)
+[English](quickstart-en.md) | [Tiếng Việt](quickstart-vi.md)
 
 Build gói rồi mở [ví dụ HTML](../../src/examples/html/) có sẵn trong trình duyệt. Bạn không cần sửa JSON hoặc truyền mảng `toolbar` để dùng editor mặc định.
 
@@ -200,7 +200,7 @@ pnpm build:wasm
 pnpm build:packages
 mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.3.0.tgz"
 ```
 
 Bước tải dependency cần mạng. Sau đó bước build Wasm chạy Cargo offline. Build Wasm trước packages; [script build package](../../src/tools/build/packages.mjs) từ chối bằng chứng Wasm đã cũ. Tên tarball theo [manifest gói editor](../../src/editor/package.json).
@@ -220,46 +220,15 @@ Mở <http://127.0.0.1:4180/> trong trình duyệt, kể cả từ Windows khi d
 
 Bấm vào tài liệu rồi nhập nội dung. Editor mặc định cho phép chỉnh sửa và dùng toolbar mặc định mà không cần đổi JSON. Bấm **Xuất HTML** để đưa kết quả `getHTML()` vào textarea. [Entrypoint ví dụ](../../src/examples/html/main.js) không lưu lên server; tải lại trang không khôi phục nội dung đã sửa. Ứng dụng của bạn phải cung cấp chức năng lưu trữ.
 
-Ví dụ đã tải riêng CSS UI `editor.css` và CSS nội dung `wasme-style.css`. Khi lưu để hiển thị CMS, dùng `await editor.getPublishedHTML()` thay cho interchange `getHTML()`; backend kiểm và lưu fragment canonical, không lưu vỏ Shadow DOM hoặc CSS. Xem [luồng publish/CMS](../integrations/host.md#xuất-bản-và-cms) trước khi tích hợp. Viewer `./view` vẫn cần WASM; adapter đọc `./content` không cần.
+SDK tự tải CSS UI (`wasme-editor.css`), nội dung (`wasme-style.css`) và plugin trong open shadow root riêng, không import UI CSS global. Mount phải connected trước khi await factory; abort trước tháo DOM. Xem [migration 0.3, refs, override và năm instance](readme-vi.md#chuyển-từ-02-sang-03). Khi xuất bản CMS, dùng `await editor.getPublishedHTML()` thay cho interchange `getHTML()`; backend kiểm và lưu fragment canonical, không lưu vỏ hoặc CSS. Xem [ranh giới publish](integrations/integration-vi.md#publishing-and-cms). Viewer `./view` vẫn cần WASM; `./content` không cần.
 
 [HTTP server của Python](https://docs.python.org/3/library/http.server.html#command-line-interface) dùng để phát triển cục bộ, không dùng làm hosting production.
 
 ## 5. Tùy chọn: đổi toolbar mặc định
 
-Bạn có thể giữ mặc định mà không sửa gì. Để tùy chỉnh, sửa `src/editor/config/layout/default.json`, được chọn bởi [editor.json](../../src/editor/config/editor.json). Cấu hình mặc định đầy đủ là:
+Bạn có thể giữ mặc định mà không sửa gì. Để tùy chỉnh, sửa [default.json](../../src/editor/config/layout/default.json), được chọn bởi [editor.json](../../src/editor/config/editor.json). Dùng file đó làm cấu hình đầy đủ, hiện hành, bao gồm các menu `listTools` và `tableTools`. Xem [profile toolbar](profiles/profile-vi.md) để biết định dạng nhóm menu.
 
-```json
-{
-  "showOutline": false,
-  "showDocumentMinimap": false,
-  "rows": [
-    [
-      ["undo", "redo"],
-      ["paragraph", "heading1", "heading2", "heading3"],
-      ["font", "fontSize"],
-      ["bold", "italic", "underline", "strike"],
-      ["clearFormat"]
-    ],
-    [
-      ["textColor", "backgroundColor", "highlight"],
-      ["superscript", "subscript", "inlineCode"],
-      ["alignment", "lineHeight"],
-      ["bulletList", "orderedList", "taskList"],
-      ["outdent", "indent"]
-    ],
-    [
-      ["link", "insertImage", "insertTable", "insertEmbed"],
-      ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
-      ["search", "sourceEdit"],
-      ["fullViewport"]
-    ]
-  ]
-}
-```
-
-Dòng đầu chứa lịch sử chỉnh sửa và định dạng chữ. Dòng thứ hai chứa màu sắc, căn chỉnh, danh sách và thụt lề. Dòng thứ ba chứa công cụ chèn và tài liệu. Nguồn sở hữu cấu hình là [default.json](../../src/editor/config/layout/default.json).
-
-`rows` là mảng các dòng. Mỗi dòng là mảng các nhóm, và mỗi nhóm là mảng ID nút. Ranh giới nhóm tự tạo đường phân cách trực quan; không thêm ID phân cách.
+`rows` là mảng các dòng. Mỗi dòng là mảng các nhóm; mỗi nhóm chứa ID nút hoặc object nhóm menu. Ranh giới nhóm tự tạo đường phân cách trực quan; không thêm ID phân cách.
 
 Ví dụ, thêm Heading 4 bằng cách mở rộng nhóm đoạn văn/heading ở dòng đầu:
 
@@ -269,7 +238,7 @@ Ví dụ, thêm Heading 4 bằng cách mở rộng nhóm đoạn văn/heading �
 
 Để chuyển cả nhóm, cắt `["search", "sourceEdit"]` khỏi dòng thứ ba rồi chèn thành một nhóm ở dòng đầu. Để chuyển một nút, cắt ID khỏi nhóm cũ rồi chèn vào nhóm đích. Giữ dấu phẩy hợp lệ và xóa nhóm nào trở thành rỗng. Để tạo nhóm, đặt các ID nút trong một mảng mới bên trong dòng đích.
 
-Giữ từ một đến ba dòng không rỗng, các nhóm không rỗng và mỗi ID chỉ xuất hiện một lần trong toàn bộ bố cục. Các ID như `bold` là định danh trong mã, không phải nhãn đã dịch. Bỏ một ID khỏi các dòng sẽ đưa control đang có của ID đó vào **More tools**; thao tác này không vô hiệu hóa command. Control không đủ chỗ cũng chuyển vào More tools. Xem [nguồn sắp xếp control](../../src/browser/src/ui/toolbar-layout.ts), [toàn bộ tùy chọn và danh mục nút](README-vi.md) và [layout profile](profiles/PROFILE-vi.md) để biết ID được hỗ trợ, ràng buộc và bố cục nâng cao.
+Giữ từ một đến ba dòng không rỗng, các nhóm không rỗng và mỗi ID chỉ xuất hiện một lần trong toàn bộ bố cục. Các ID như `bold` là định danh trong mã, không phải nhãn đã dịch. Bỏ một ID khỏi các dòng sẽ đưa control đang có của ID đó vào **More tools**; thao tác này không vô hiệu hóa command. Control không đủ chỗ cũng chuyển vào More tools. Xem [nguồn sắp xếp control](../../src/browser/src/ui/toolbar-layout.ts), [toàn bộ tùy chọn và danh mục nút](readme-vi.md) và [layout profile](profiles/profile-vi.md) để biết ID được hỗ trợ, ràng buộc và bố cục nâng cao.
 
 Dừng HTTP server bằng `Ctrl+C`. Trong cùng terminal, kiểm tra cấu hình nguồn, build lại, đóng gói lại và thay gói đã cài trong demo:
 
@@ -287,4 +256,4 @@ Tải lại trình duyệt và bỏ qua cache để thấy thứ tự mới. Tha
 
 ## Giới hạn xác minh
 
-Các hướng dẫn này theo nguồn thực thi của repo và tài liệu cài đặt upstream. Tài liệu không tuyên bố đã kiểm thử cài từ máy sạch hoặc chạy các công thức macOS, Linux và WSL2 trên mọi hệ điều hành. Demo cục bộ chạy được cũng không chứng nhận đủ điều kiện phát hành; xem [hướng dẫn đầy đủ](README-vi.md).
+Các hướng dẫn này theo nguồn thực thi của repo và tài liệu cài đặt upstream. Tài liệu không tuyên bố đã kiểm thử cài từ máy sạch hoặc chạy các công thức macOS, Linux và WSL2 trên mọi hệ điều hành. Demo cục bộ chạy được cũng không chứng nhận đủ điều kiện phát hành; xem [hướng dẫn đầy đủ](readme-vi.md).

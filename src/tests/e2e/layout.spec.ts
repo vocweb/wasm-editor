@@ -28,7 +28,7 @@ test('explicit page break persists and Undo restores text while preview remains 
   await dialog.getByRole('combobox', { name: 'Orientation' }).selectOption('landscape');
   expect(await html(page)).toBe(withBreak);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.locator('#editor .we-more-tools > summary')).toBeFocused();
+  await expect(page.locator('#editor .wasme-more-tools > summary')).toBeFocused();
   const undo = await page.evaluate(() => window.acceptance.editor.undo()); expect(undo.ok).toBe(true); expect(await html(page)).toBe(before);
 });
 

@@ -3,19 +3,20 @@ import { bindToolbarTooltip, setToolbarControl } from '../../../browser/src/ui/t
 import { toolbarControls } from '../../../browser/src/ui/toolbar-catalog';
 import { focusToolbarOpener, registerToolbarControl } from '../../../browser/src/ui/toolbar-layout';
 import type { SearchQuery } from './matches';
+import { ownsFocus } from '../../../browser/src/dom-context';
 
 export function mountSearch(editor: Editor, configure: (query: SearchQuery) => void): () => void {
   const document = editor.element.ownerDocument;
   const lifetime = new AbortController();
   const opener = document.createElement('button');
-  opener.type = 'button'; setToolbarControl(opener, 'search', 'Search'); opener.classList.add('we-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
+  opener.type = 'button'; setToolbarControl(opener, 'search', 'Search'); opener.classList.add('wasme-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
   let closeActive: (() => void) | undefined;
   let disposed = false;
   opener.addEventListener('mousedown', event => event.preventDefault(), { signal: lifetime.signal });
   opener.addEventListener('click', () => {
     if (closeActive || disposed || !editor.getSelection().ok) return;
     const session = new AbortController();
-    const dialog = document.createElement('dialog'); dialog.className = 'we-dialog'; dialog.setAttribute('aria-label', 'Search and replace');
+    const dialog = document.createElement('dialog'); dialog.className = 'wasme-dialog'; dialog.setAttribute('aria-label', 'Search and replace');
     const heading = document.createElement('h2'); heading.textContent = 'Search and replace';
     const form = document.createElement('form');
     const field = (labelText: string, type: string): HTMLInputElement => {
@@ -29,7 +30,7 @@ export function mountSearch(editor: Editor, configure: (query: SearchQuery) => v
     const wholeWord = field('Whole word', 'checkbox');
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const error = document.createElement('p'); error.setAttribute('role', 'alert');
-    const actions = document.createElement('div'); actions.className = 'we-dialog-actions';
+    const actions = document.createElement('div'); actions.className = 'wasme-dialog-actions';
     const button = (semanticName: string, label: string, action: () => void): HTMLButtonElement => {
       const control = document.createElement('button'); control.type = 'button'; setToolbarControl(control, semanticName, label, true);
       control.addEventListener('click', action, { signal: session.signal }); actions.append(control); return control;
@@ -57,11 +58,12 @@ export function mountSearch(editor: Editor, configure: (query: SearchQuery) => v
     const next = button('findNext', 'Next match', () => run('findNext'));
     const replace = button('replaceMatch', 'Replace match', () => run('replaceMatch'));
     const all = button('replaceAll', 'Replace all', () => run('replaceAll'));
-    all.classList.add('we-primary-action');
+    all.classList.add('wasme-primary-action');
     function close(): void {
+      const restoreFocus = !disposed && ownsFocus(dialog);
       session.abort(); unsubscribeState(); unsubscribeSelection();
       dialog.close(); dialog.remove(); closeActive = undefined;
-      if (!disposed) focusToolbarOpener(editor, opener);
+      if (restoreFocus) focusToolbarOpener(editor, opener);
     }
     button('close', 'Close search', close);
     const unsubscribeState = editor.on('commandStateChange', refresh);
@@ -76,7 +78,7 @@ export function mountSearch(editor: Editor, configure: (query: SearchQuery) => v
         if (event.shiftKey ? !previous.disabled : !next.disabled) run(event.shiftKey ? 'findPrevious' : 'findNext');
       }
     }, { signal: session.signal });
-    dialog.append(heading, form, status, error, actions); editor.element.append(dialog);
+    dialog.append(heading, form, status, error, actions); editor.ui.append(dialog);
     bindToolbarTooltip(dialog, session.signal);
     configure(request()); refresh(); dialog.showModal(); text.focus();
   }, { signal: lifetime.signal });

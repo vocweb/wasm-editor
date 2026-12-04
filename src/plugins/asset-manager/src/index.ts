@@ -2,6 +2,7 @@ import { failure } from '../../../browser/src/api/types';
 import type { Result } from '../../../browser/src/api/types';
 import type { AssetAdapter, AssetCapability, AssetContext, AssetManager, AssetOptions } from './contract';
 import { mountAssetManager } from './ui';
+import stylesheetUrl from './wasme-asset-manager.css?url';
 
 export type { Asset, AssetAdapter, AssetCapability, AssetContext, AssetManager, AssetOptions, AssetPage, AssetProgress, AssetQuery, AssetSearch, AssetTransform, AssetUpload, AssetVariant, AssetVariantRequest } from './contract';
 
@@ -73,7 +74,7 @@ export function assetManager(adapter: AssetAdapter): AssetManager {
   }
 
   const manager: AssetManager = {
-    id: 'asset-manager', capabilities,
+    id: 'asset-manager', capabilities, stylesheets: [new URL(stylesheetUrl, import.meta.url).href],
     setup: editor => mountAssetManager(editor, manager),
     list: (query = {}, options) => run('list', options, context => adapter.list!(query, context)),
     search: (query, options) => run('search', options, context => adapter.search!(query, context)),

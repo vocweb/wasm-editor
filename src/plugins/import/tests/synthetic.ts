@@ -23,7 +23,7 @@ class SyntheticElement {
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
   removeAttribute(name: string): void { this.attributes.delete(name); }
   querySelector(selector: string): SyntheticElement | null {
-    return selector === ':scope > .we-tool-label' ? this.children.find(child => child.classList.contains('we-tool-label')) ?? null : null;
+    return selector === ':scope > .wasme-tool-label' ? this.children.find(child => child.classList.contains('wasme-tool-label')) ?? null : null;
   }
   append(...children: SyntheticElement[]): void {
     for (const child of children) { child.remove(); child.parent = this; this.children.push(child); }
@@ -53,7 +53,7 @@ export function syntheticEditor(plugin: Plugin) {
     createElementNS: namespace => new SyntheticElement(document, namespace),
   };
   const boundary = {
-    element: { ownerDocument: document }, toolbar: new SyntheticElement(document),
+    element: { ownerDocument: document }, ui: new SyntheticElement(document), surface: new SyntheticElement(document), toolbar: new SyntheticElement(document),
     getSelection: () => success({ revision, selection }),
     getState: () => success(JSON.stringify({ document: records, revision: 0 })),
     getSchema: () => success({ policy: { image_origins: [], base_url: null } }),

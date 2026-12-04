@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { accessSync, constants, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { collectContext } from '../checks/dod.mjs';
@@ -11,8 +11,8 @@ const target = 'wasm32-unknown-unknown';
 const output = join(root, 'src/wasm/pkg');
 const evidence = join(root, 'src/tests/artifacts/wasm');
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-function run(command, args, capture = false) {
-  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, RUSTUP_AUTO_INSTALL: '0' } });
+function run(command, args, capture = false, environment = {}) {
+  const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit', maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...environment, RUSTUP_AUTO_INSTALL: '0' } });
   if (result.error || result.status !== 0) throw new Error(`${command} failed: ${result.error?.message ?? result.stderr ?? result.status}`);
   return result.stdout?.trim() ?? '';
 }
@@ -33,7 +33,16 @@ try {
   if (optimizerVersion.match(/^wasm-opt version (\d+)(?:\s|$)/)?.[1] !== '133') throw new Error(`Unexpected optimizer: ${optimizerVersion}`);
   mkdirSync(output, { recursive: true });
   mkdirSync(evidence, { recursive: true });
-  run(process.execPath, ['src/tools/rust.mjs', 'build', '--release', '--locked', '--offline', '--target', target, '-p', 'wasm-editor-wasm']);
+  // panic の位置情報にも個人のパスが残るため、debug 情報の削除だけでは公開用バイナリーを保護できない。
+  // Đường dẫn cá nhân còn nằm trong vị trí panic, nên chỉ bỏ thông tin debug chưa đủ bảo vệ binary công khai.
+  const rustFlags = (process.env.CARGO_ENCODED_RUSTFLAGS?.split('\x1f') ?? process.env.RUSTFLAGS?.match(/\S+/g) ?? []).filter(Boolean);
+  for (const [source, destination] of [
+    [homedir(), '/build/home'],
+    [resolve(root, process.env.CARGO_HOME ?? join(homedir(), '.cargo')), '/build/cargo'],
+    [resolve(root, process.env.RUSTUP_HOME ?? join(homedir(), '.rustup')), '/build/rustup'],
+    [resolve(root), '/build/wasm-editor'],
+  ]) rustFlags.push(`--remap-path-prefix=${source}=${destination}`);
+  run(process.execPath, ['src/tools/rust.mjs', 'build', '--release', '--locked', '--offline', '--target', target, '-p', 'wasm-editor-wasm'], false, { CARGO_ENCODED_RUSTFLAGS: rustFlags.join('\x1f') });
   const original = join(root, 'target', target, 'release/wasm_editor_wasm.wasm');
   run(bindgen, [original, '--target', 'web', '--out-dir', output, '--out-name', 'wasm_editor', '--typescript']);
   const binary = join(output, 'wasm_editor_bg.wasm');

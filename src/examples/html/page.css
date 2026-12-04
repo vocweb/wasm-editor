@@ -1,6 +1,6 @@
 body { margin: 2rem; font-family: system-ui, sans-serif; }
 main { max-width: 60rem; margin: auto; }
-#editor { min-height: 12rem; }
+[data-editor] { min-height: 12rem; }
 button { margin: 1rem 0; }
 label, textarea { display: block; }
 textarea { box-sizing: border-box; width: 100%; }

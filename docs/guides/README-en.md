@@ -1,8 +1,8 @@
 # Wasm Editor technical reference
 
-[English](README-en.md) | [Tiếng Việt](README-vi.md)
+[English](readme-en.md) | [Tiếng Việt](readme-vi.md)
 
-[Project introduction](../../README-en.md) | [Quick start](QUICKSTART-en.md) | [Toolbar profiles](profiles/PROFILE-en.md) | [Button catalog](#button-catalog)
+[Project introduction](../../README-en.md) | [Quick start](quickstart-en.md) | [Toolbar profiles](profiles/profile-en.md) | [Button catalog](#button-catalog)
 
 Wasm Editor is a visual HTML editor with a Rust/WebAssembly core. The browser package does not require React or Vue. A successful build is not release certification; the [acceptance record](../../src/tests/test-environment.json) and build receipts own that evidence.
 
@@ -54,14 +54,14 @@ mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
 
 export EDITOR_REPO="$PWD"
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.3.0.tgz"
 ```
 
 Keep these variables in the same terminal for the integration commands below.
 
 - `src/wasm/pkg/` contains the Wasm binary and generated bindings.
 - `src/editor/dist/` contains JavaScript, CSS, type declarations, Wasm, and license files.
-- `src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz` is the package to install in another project.
+- `src/tests/artifacts/package/wasm-editor-editor-0.3.0.tgz` is the package to install in another project.
 
 After changing source files, run `build:wasm` before `build:packages`. The [package build](../../src/tools/build/packages.mjs) rejects stale Wasm artifacts. Keep the generated bindings unchanged. The [package manifest](../../src/editor/package.json) owns package exports and the tarball version.
 
@@ -96,61 +96,65 @@ cd /absolute/path/to/your-web-project
 npm install "$EDITOR_TARBALL"
 ```
 
-The following example assumes a client-side module entry processed by a bundler that supports ESM, CSS imports, and Wasm assets. Add this markup to your page:
+The client-side ESM example uses a bundler supporting Wasm and CSS URL assets. Every wrapper owns its refs; duplicate wrappers without introducing duplicate IDs:
 
 ```html
-<div id="editor"></div>
-<button id="export" type="button" disabled>Export HTML</button>
-<textarea id="output" rows="8" readonly></textarea>
+<section data-editor-example>
+  <div data-editor></div>
+  <button data-export type="button" disabled>Export HTML</button>
+  <label>Exported HTML<textarea data-output rows="8" readonly></textarea></label>
+</section>
 ```
 
 Add this code to the client entry, after the page elements are available:
 
 ```js
 import { createEditor } from '@wasm-editor/editor';
-import '@wasm-editor/editor/style.css';
-import '@wasm-editor/editor/wasme-style.css';
 
-const button = document.querySelector('#export');
-const output = document.querySelector('#output');
-const controller = new AbortController();
-let editor;
-
-window.addEventListener('pagehide', () => {
-  controller.abort();
-  editor?.destroy();
-  editor = undefined;
-  button.disabled = true;
-}, { once: true });
-
-const result = await createEditor({
-  element: document.querySelector('#editor'),
-  html: '<p>Hello</p>',
-  label: 'Document content',
-  signal: controller.signal,
-});
-
-if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
-if (controller.signal.aborted) {
-  result.value.destroy();
-} else {
-  editor = result.value;
-  button.disabled = false;
+async function mountExample(wrapper) {
+  const element = wrapper.querySelector('[data-editor]');
+  const button = wrapper.querySelector('[data-export]');
+  const output = wrapper.querySelector('[data-output]');
+  const controller = new AbortController();
+  let editor;
+  const exportHTML = () => {
+    const exported = editor?.getHTML();
+    if (exported?.ok) output.value = exported.value.content;
+  };
+  const cleanup = () => {
+    controller.abort();
+    button.removeEventListener('click', exportHTML);
+    window.removeEventListener('pagehide', cleanup);
+    editor?.destroy(); button.disabled = true;
+  };
+  window.addEventListener('pagehide', cleanup, { once: true });
+  const result = await createEditor({
+    element, html: '<p>Hello</p>', label: 'Document content', signal: controller.signal,
+  });
+  if (!result.ok) { cleanup(); throw new Error(result.error.code); }
+  if (controller.signal.aborted) result.value.destroy();
+  else { editor = result.value; button.disabled = false; button.addEventListener('click', exportHTML); }
+  return cleanup;
 }
 
-button.addEventListener('click', () => {
-  if (!editor) return;
-  const exported = editor.getHTML();
-  if (!exported.ok) throw new Error(`${exported.error.code}: ${exported.error.message}`);
-  output.value = exported.value.content;
-});
+const cleanups = await Promise.all([...document.querySelectorAll('[data-editor-example]')].map(mountExample));
 ```
 
 `createEditor()` and `getHTML()` return a `Result`; check `ok` before using `value`, and inspect `diagnostics` for conversion losses even on success. The example puts HTML in the textarea. Your application decides how to submit or store it.
 
-Create each editor on its own element. Call `destroy()` when removing it. For SPA routes or components, also abort pending initialization and destroy the instance during unmount. Reload a page restored from the browser's back/forward cache before creating a new session.
+Connect the mount to the document **before** calling a factory and keep it connected while awaiting readiness; detached mounts return `MOUNT_NOT_CONNECTED`. React/Vue use refs inside effects/onMounted. Abort before removing the DOM, including pending CSS/WASM, and destroy handles on unmount. See the [browser factory and lifecycle](../../src/browser/src/editor.ts).
 
-For server-rendered applications, initialize the editor in the browser after mounting. Let the editor own the contents of its mount element. See the [browser factory and lifecycle](../../src/browser/src/editor.ts).
+### Migrating from 0.2 to 0.3
+
+- Remove the old global UI CSS import. `./wasme-editor.css` replaces the former export without aliases. Factories load UI/content/plugin CSS inside their SDK-owned open root, returning ready only after CSS; loading errors return `CSS_LOAD_FAILED`, cancellation returns `ABORTED`.
+- `editor.element` remains the application's mount; `editor.ui` is the shell and `editor.surface` the content surface. Plugins append to `editor.ui`, not the mount or body. Document-global CSS is not an internal customization API.
+- Set `stylesheets: { ui: '/cdn/wasme-editor.css', content: '/cdn/wasme-style.css' }` for CDN/CSP/base paths. `editor.stylesheets` exposes readonly resolved URLs, forwarded by Print and Templates previews. `Plugin.stylesheets` declares trusted CSS URLs loaded before setup; clean up additional resources yourself.
+- `theme: 'dark'` uses `data-wasme-theme`; explicitly set `--wasme-*` tokens on `editor.ui`, not arbitrary mount classes. UI uses the user-agent medium baseline rather than host html rem; do not disable font preferences or zoom.
+- Existing app-owned open roots receive only an SDK child host; app nodes retain identity and changes across destroy. For closed roots, pass an already-connected internal container ref, not a closed host relying on light DOM.
+- Give five editors distinct accessible labels rather than relying on `for` across shadow boundaries. Create fresh stateful plugins per factory call. WASM initialization is shared per module; core/history/document/lifetime are independent. Only one native focus/selection is current; updating A must not steal focus from B.
+- Semantic IDs and article fragments remain unchanged. Export buttons use refs or wrapper-scoped queries; the SDK creates no textarea and never writes to the application's `textarea#output`.
+
+The [packed five-instance fixture](../../src/editor/tests/fixtures/sdk-isolation.js) demonstrates refs and lifecycle; the [host integration guide](integrations/integration-en.md) explains the CMS boundary.
 
 ## 5. Run without a bundler
 
@@ -167,7 +171,9 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory "$HTML_DEMO"
 
 Open `http://127.0.0.1:4180/`. Press `Ctrl+C` to stop the server. Use HTTP(S), not `file://`.
 
-For an existing static site, copy the complete `src/editor/dist/` directory into its public assets. Load `editor.js` with a module script, `editor.css` for UI and `wasme-style.css` for content with separate stylesheet links. Keep `wasm/` and all JavaScript chunks in their original relative locations. The [HTML example](../../src/examples/html/) shows the direct import paths.
+For an existing static site, copy the complete `src/editor/dist/` directory into public assets. Load `editor.js` as a module; the SDK loads `wasme-editor.css` and `wasme-style.css` inside its root, with no global UI stylesheet links. Preserve CSS, `wasm/`, and JavaScript chunk relative locations, or configure CSS URL overrides. The [HTML example](../../src/examples/html/) shows direct import paths.
+
+See [embedding lifecycle and deployment](integrations/integration-en.md#embedding) for the HTML/PHP data boundary, React StrictMode and Vue cleanup, CSP, and production checks.
 
 ## 6. PHP, React, and Vue
 
@@ -217,12 +223,12 @@ Open `http://127.0.0.1:4183/`. The [Vue component](../../src/examples/vue/App.vu
 - Serve `.js` as JavaScript, `.css` as `text/css`, and `.wasm` as `application/wasm`. Missing asset URLs must not return the application's HTML fallback.
 - Preserve relative asset paths, including when deploying under a subdirectory. A bundler must emit the package's Wasm asset.
 - Allow the required script, stylesheet, and asset origins in your CSP. Wasm compilation may require `'wasm-unsafe-eval'` in `script-src`. The [HTML example](../../src/examples/html/index.html) has a same-origin CSP with separate script and CSS files.
-- Editors load both `@wasm-editor/editor/style.css` and `@wasm-editor/editor/wasme-style.css`; the first contains UI styles, not an alias. CMS readers load the same version of `wasme-style.css` inside each shadow root, without editor UI CSS.
-- Toolbar buttons use locally bundled Font Awesome Free SVG icons, accessible labels, and hover/focus tooltips. More tools shows icons with text labels. No Font Awesome CDN or webfont is required; retain the Fonticons attribution and CC BY 4.0/MIT notices in `dist/THIRD-PARTY-NOTICES.txt`. The [package build](../../src/tools/build/packages.mjs) owns these notices.
-- To customize the SDK's default toolbar, edit the source JSON and rebuild using the [profile guide](profiles/PROFILE-en.md). Explicit `toolbar` arrays and `false` opt out of JSON row placement; direct browser factories do not load the SDK profile.
+- Factories load `wasme-editor.css`, `wasme-style.css`, and plugin CSS in each shadow root. Public CSS exports allow URL/distribution management, not global imports required for working UI. CMS readers load the same-version `wasme-style.css` without UI CSS.
+- Toolbar buttons use locally bundled Font Awesome Free SVG icons, accessible labels, and hover/focus tooltips. More tools and menu group popups show icon-only buttons in a compact grid (up to six columns in More tools, up to four in a group, fewer when the viewport is narrow); each button keeps its accessible name and shows its label as the same hover/focus tooltip. Optional plugin panels in More tools and dialog actions keep their visible text. No Font Awesome CDN or webfont is required; retain the Fonticons attribution and CC BY 4.0/MIT notices in `dist/THIRD-PARTY-NOTICES.txt`. The [package build](../../src/tools/build/packages.mjs) owns these notices.
+- To customize the SDK's default toolbar, edit the source JSON and rebuild using the [profile guide](profiles/profile-en.md). Explicit `toolbar` arrays and `false` opt out of JSON row placement; direct browser factories do not load the SDK profile.
 - The application owns form submission, storage, authentication, and server-side validation. Keep service secrets out of browser code.
-- Asset management, document import, proofing, and mentions are optional plugins. Configure their adapters only when needed. Your application tests the real services; see the [host integration guide](../integrations/host.md).
-- `createContentView` from `@wasm-editor/editor/view` remains a core/WASM viewer. CMS readers use the independent `@wasm-editor/editor/content` entry; see the [publication/CMS trust boundary](../integrations/host.md#xuất-bản-và-cms).
+- Asset management, document import, proofing, and mentions are optional plugins. Configure their adapters only when needed. Your application tests the real services; see the [host integration guide](integrations/integration-en.md).
+- `createContentView` from `@wasm-editor/editor/view` remains a core/WASM viewer. CMS readers use the independent `@wasm-editor/editor/content` entry; see the [publication/CMS trust boundary](integrations/integration-en.md#publishing-and-cms).
 - Keep the package's license files, dependency notices, and corresponding MPL sources when distributing it. The project uses [Apache-2.0](../../LICENSE).
 
 <a id="sdk-configuration"></a>
@@ -235,21 +241,22 @@ The public contract is [`EditorOptions`](../../src/browser/src/api/types.ts). Th
 
 | Option | Type | Use and default when omitted |
 | --- | --- | --- |
-| `element` | `HTMLElement` | Required browser mount element. Its existing children are restored on `destroy()`; they are not imported as initial content. Use a separate element per instance. |
+| `element` | `HTMLElement` | Required connected mount before calling a factory; keep connected while awaiting. Original light-DOM nodes are restored on destroy; app-owned open roots only receive/remove the SDK host without replacing app nodes. |
 | `html` | `string` | Initial HTML, validated through the core. Omission starts from empty HTML unless `snapshot` is supplied. Cannot be combined with `snapshot`. |
 | `snapshot` | `string` | Restore an exported snapshot. Cannot be combined with `html`. |
 | `schema` | `string` | Complete schema JSON, not a partial object. Omission uses the core's default schema. Plugin nodes/marks are then composed by the runtime. See `Schema` in the public types. |
 | `plugins` | `readonly Plugin[]` | SDK overrides standard plugins by matching `id`, and appends new IDs. Omission keeps standard plugins. The direct browser factory has no standard composition. |
 | `toolbar` | `readonly string[]` or `false` | Omission uses the SDK's built profile. An explicit array is an ordered command list; `false` hides the whole toolbar. See the compatibility rules below and the profile guide. |
 | `locale` | `Readonly<Record<string, string>>` | UI message overrides. Host entries take precedence over plugin messages; missing messages retain stock fallbacks. This does not set document language. |
-| `theme` | `string` | Adds one host CSS class token to the editor mount. Does not load a stylesheet. Omission adds no host theme class. |
+| `theme` | `string` | UI/content `data-wasme-theme` metadata, not a mount class. `dark` uses the bundled palette. |
+| `stylesheets` | `{ readonly ui?: string; readonly content?: string }` | Trusted CDN/CSP/base-path CSS URLs, defaulting to module assets. Never derive these from article HTML. |
 | `placeholder` | `string` | Empty-document hint, excluded from saved content. Falls back to `locale.placeholder`, then `Start writing…`. |
 | `readOnly` | `boolean` | Initial write restriction; default `false`. Independent of toolbar visibility. |
 | `label` | `string` | Accessible label of the editing surface. Falls back to `locale.document`, then `Document`. |
 | `signal` | `AbortSignal` | Abort initialization or destroy the created editor when the host lifetime ends. Omission leaves cleanup to the host. |
 | `wasm` | `URL`, `Response`, `ArrayBuffer`, or `WebAssembly.Module` | Custom Wasm input. Omission uses the generated binding's default asset location. Initialization is shared by the module, so supply custom input before its first load. |
 
-Providing both content inputs returns `INVALID_OPTIONS`; an already-aborted signal returns `ABORTED`; an occupied mount returns `ALREADY_MOUNTED`. Wasm loading failures return `WASM_LOAD_FAILED`. Plugin composition/registration can return `INVALID_PLUGIN`. Handle the returned `Result` rather than assuming initialization succeeded.
+Both content inputs return `INVALID_OPTIONS`; an already-aborted signal returns `ABORTED`; detached mounts return `MOUNT_NOT_CONNECTED`; occupied mounts return `ALREADY_MOUNTED`. Load errors return `WASM_LOAD_FAILED`/`CSS_LOAD_FAILED`. Plugin composition/registration can return `INVALID_PLUGIN`. Check `Result` before using a handle.
 
 ### Standard plugin configuration
 
@@ -280,8 +287,6 @@ This example configures existing standard plugins without removing the others. I
 import {
   createEditor, writing, clipboard, templates, languageTools, layout, media, localize,
 } from '@wasm-editor/editor';
-import '@wasm-editor/editor/style.css';
-import '@wasm-editor/editor/wasme-style.css';
 
 function mountConfiguredEditor(element, signal) {
   return createEditor({
@@ -290,7 +295,7 @@ function mountConfiguredEditor(element, signal) {
     label: 'Document content',
     placeholder: 'Write a document',
     readOnly: false,
-    theme: 'host-editor',
+    theme: 'dark',
     signal,
     locale: { undo: 'Undo change' },
     plugins: [
@@ -332,17 +337,40 @@ These factories are exported by the SDK but absent from `defaultPlugins`. Supply
 | Factory | Configuration contract and owning guide |
 | --- | --- |
 | `assetManager(adapter)` | [`AssetAdapter`](../../src/plugins/asset-manager/src/contract.ts): optional `list`, `search`, `select`, `upload`, `rename`, `delete`, `transform`, `variants` callbacks. Only supplied capabilities are available. No asset service is bundled. |
-| `documentImport(adapter)` | [`DocumentAdapter.convert(input, context)`](../../src/plugins/import/src/contract.ts) converts DOCX/DOTX to `Result<ConvertedDocument>`; see [document import](../integrations/documents.md). The host converter owns archive safety and durable image URLs. |
-| `proofing(adapter)` | [`ProofingAdapter.check(input, context)`](../../src/plugins/proofing/src/contract.ts) returns `Result<ProofingReport>`; see [language services](../integrations/language.md). |
-| `mentions(source)` | [`MentionSource.query(query, context)`](../../src/plugins/mentions/src/contract.ts) returns `Result<readonly Mention[]>` with stable IDs and plain-text labels; see [mentions](../integrations/mentions.md). |
+| `documentImport(adapter)` | [`DocumentAdapter.convert(input, context)`](../../src/plugins/import/src/contract.ts) converts DOCX/DOTX to `Result<ConvertedDocument>`; see [document import](integrations/integration-en.md#document-import). The host converter owns archive safety and durable image URLs. |
+| `proofing(adapter)` | [`ProofingAdapter.check(input, context)`](../../src/plugins/proofing/src/contract.ts) returns `Result<ProofingReport>`; see [language services](integrations/integration-en.md#proofing). |
+| `mentions(source)` | [`MentionSource.query(query, context)`](../../src/plugins/mentions/src/contract.ts) returns `Result<readonly Mention[]>` with stable IDs and plain-text labels; see [mentions](integrations/integration-en.md#mentions). |
 
-Adapter callbacks are asynchronous and return the public `Result` shape. Context provides cancellation and progress. The [host integration guide](../integrations/host.md) owns service lifecycle, security responsibilities, and real-service acceptance. These plugins do not add accounts, a backend, DOCX/PDF export, or AI services.
+Adapter callbacks are asynchronous and return the public `Result` shape. Context provides cancellation and progress. The [host integration guide](integrations/integration-en.md) explains service lifecycle, security responsibilities, and real-service acceptance. These plugins do not add accounts, a backend, DOCX/PDF export, or AI services.
 
-For custom extensions, [`Plugin`](../../src/browser/src/api/types.ts) exposes required `id` and optional `commands`, `nodes`, `marks`, `locale`, `highlightCode`, `clipboard`, `nodeViews`, and `setup`. Return cleanup from `setup` for host UI and subscriptions. Command names cannot duplicate another plugin's commands or the browser's reserved `undo`, `redo`, and `fullViewport`; node/mark registrations cannot duplicate existing schema entries. See the [browser registration](../../src/browser/src/editor.ts) and [schema composition](../../src/browser/src/api/runtime.ts).
+Custom [`Plugin`](../../src/browser/src/api/types.ts) declarations require `id` and optionally expose `commands`, `nodes`, `marks`, `locale`, `highlightCode`, `clipboard`, `nodeViews`, `stylesheets`, and `setup`. CSS URLs load inside the root before setup; append UI to `editor.ui` and return cleanup from `setup`. Commands cannot duplicate other plugin commands or reserved `undo`, `redo`, and `fullViewport`; nodes/marks cannot duplicate the schema. See [browser registration](../../src/browser/src/editor.ts) and [schema composition](../../src/browser/src/api/runtime.ts).
+
+<a id="plugin-guides"></a>
+
+### Plugin guides
+
+| Topic | Guide |
+| --- | --- |
+| Custom plugins | [Plugin authoring](plugins/plugin-authoring-en.md) |
+| Asset services | [Asset manager](plugins/asset-manager-en.md) |
+| Copy, paste, and drag/drop | [Clipboard](plugins/clipboard-en.md) |
+| Code blocks and syntax coloring | [Code and highlighting](plugins/code-and-highlighting-en.md) |
+| Titles, outlines, contents, and footnotes | [Document structure](plugins/document-structure-en.md) |
+| Page breaks, preview, and printing | [Page layout and printing](plugins/page-layout-and-printing-en.md) |
+| Text and block styling | [Formatting](plugins/formatting-en.md) |
+| Images and captions | [Image](plugins/image-en.md) |
+| URLs and anchors | [Links](plugins/links-en.md) |
+| Ordered, bullet, and task lists | [Lists](plugins/lists-en.md) |
+| Content language, direction, and UI translation | [Localization](plugins/localization-en.md) |
+| Audio, video, and embeds | [Media](plugins/media-en.md) |
+| Find and replace | [Search](plugins/search-en.md) |
+| Cells, headers, spans, and table clipboard | [Table](plugins/table-en.md) |
+| Templates and merge fields | [Templates](plugins/templates-en.md) |
+| Automatic formatting and writing tools | [Writing](plugins/writing-en.md) |
 
 ### Source JSON versus runtime toolbar
 
-Source JSON is build-time configuration: [`editor.json`](../../src/editor/config/editor.json) selects a single layout profile, which controls rows/groups and navigation panels after rebuilding. It is not an `EditorOptions` field, runtime fetch, or per-instance profile selector. See [profile selection, examples, validation, and rebuilding](profiles/PROFILE-en.md).
+Source JSON is build-time configuration: [`editor.json`](../../src/editor/config/editor.json) selects a single layout profile, which controls rows/groups and navigation panels after rebuilding. It is not an `EditorOptions` field, runtime fetch, or per-instance profile selector. See [profile selection, examples, validation, and rebuilding](profiles/profile-en.md).
 
 An explicit runtime array contains command names and bypasses JSON row placement:
 
@@ -370,247 +398,249 @@ The accepted set comes from [`defaultToolbar`](../../src/editor/src/toolbar.ts) 
 
 The SDK composes its standard plugins in [`defaultPlugins`](../../src/editor/src/default-plugins.ts). Replacing a standard plugin must still provide the controls you intend to use.
 
+The Default profile column shows where an ID is placed in [`default.json`](../../src/editor/config/layout/default.json). `Row n` is a direct button on that row; `Row 2 > List group` and `Row 3 > Table group` are controls inside that row's menu group. `No` only means the ID is not placed in the default JSON: its plugin can still provide the control, which then appears in More tools. Other profiles can place any ID differently; see [menu groups](profiles/profile-en.md#toolbar-menu-groups).
+
 ### Browser commands
 
 No feature plugin is required. Owner: [browser editor](../../src/browser/src/editor.ts).
 
-| ID | Label |
-| --- | --- |
-| `undo` | Undo |
-| `redo` | Redo |
-| `fullViewport` | Expand editor |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `undo` | Undo | Row 1 |
+| `redo` | Redo | Row 1 |
+| `fullViewport` | Expand editor | Row 3 |
 
 ### Formatting
 
 Requires `formatting()` (plugin ID `formatting`). Owner: [formatting commands](../../src/plugins/formatting/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `bold` | Bold |
-| `italic` | Italic |
-| `underline` | Underline |
-| `strike` | Strikethrough |
-| `superscript` | Superscript |
-| `subscript` | Subscript |
-| `font` | Font family |
-| `fontSize` | Font size |
-| `textColor` | Text color |
-| `backgroundColor` | Background color |
-| `highlight` | Highlight |
-| `paragraph` | Paragraph |
-| `heading1` | Heading 1 |
-| `heading2` | Heading 2 |
-| `heading3` | Heading 3 |
-| `heading4` | Heading 4 |
-| `heading5` | Heading 5 |
-| `heading6` | Heading 6 |
-| `quote` | Block quote |
-| `alignment` | Alignment |
-| `indent` | Increase paragraph indent |
-| `outdent` | Decrease paragraph indent |
-| `lineHeight` | Line height |
-| `namedStyle` | Named style |
-| `horizontalRule` | Horizontal rule |
-| `clearFormat` | Clear text formatting |
-| `copyFormat` | Copy text formatting |
-| `paintFormat` | Apply copied formatting once |
-| `paintFormatRepeat` | Apply formatting repeatedly |
-| `cancelFormatPaint` | Cancel format painter |
-| `upperCase` | Uppercase |
-| `lowerCase` | Lowercase |
-| `titleCase` | Title case |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `bold` | Bold | Row 1 |
+| `italic` | Italic | Row 1 |
+| `underline` | Underline | Row 1 |
+| `strike` | Strikethrough | Row 1 |
+| `superscript` | Superscript | Row 2 |
+| `subscript` | Subscript | Row 2 |
+| `font` | Font family | Row 1 |
+| `fontSize` | Font size | Row 1 |
+| `textColor` | Text color | Row 2 |
+| `backgroundColor` | Background color | Row 2 |
+| `highlight` | Highlight | Row 2 |
+| `paragraph` | Paragraph | Row 1 |
+| `heading1` | Heading 1 | Row 1 |
+| `heading2` | Heading 2 | Row 1 |
+| `heading3` | Heading 3 | Row 1 |
+| `heading4` | Heading 4 | No |
+| `heading5` | Heading 5 | No |
+| `heading6` | Heading 6 | No |
+| `quote` | Block quote | Row 3 |
+| `alignment` | Alignment | Row 2 |
+| `indent` | Increase paragraph indent | Row 2 |
+| `outdent` | Decrease paragraph indent | Row 2 |
+| `lineHeight` | Line height | Row 2 |
+| `namedStyle` | Named style | No |
+| `horizontalRule` | Horizontal rule | Row 3 |
+| `clearFormat` | Clear text formatting | Row 1 |
+| `copyFormat` | Copy text formatting | No |
+| `paintFormat` | Apply copied formatting once | No |
+| `paintFormatRepeat` | Apply formatting repeatedly | No |
+| `cancelFormatPaint` | Cancel format painter | No |
+| `upperCase` | Uppercase | No |
+| `lowerCase` | Lowercase | No |
+| `titleCase` | Title case | No |
 
 ### Lists
 
 Requires `lists()` (plugin ID `lists`). Owner: [list commands](../../src/plugins/lists/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `bulletList` | Bullet list |
-| `orderedList` | Numbered list |
-| `taskList` | Task list |
-| `multilevelList` | Multilevel numbering |
-| `listStyle` | List style |
-| `listStart` | Starting number |
-| `listReversed` | Reverse numbering |
-| `listContinue` | Continue numbering |
-| `listRestart` | Restart numbering |
-| `toggleTask` | Toggle task |
-| `listIndent` | Indent list |
-| `listOutdent` | Outdent list |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `bulletList` | Bullet list | Row 2 |
+| `orderedList` | Numbered list | Row 2 |
+| `taskList` | Task list | Row 2 |
+| `multilevelList` | Multilevel numbering | Row 2 > List group |
+| `listStyle` | List style | Row 2 > List group |
+| `listStart` | Starting number | Row 2 > List group |
+| `listReversed` | Reverse numbering | Row 2 > List group |
+| `listContinue` | Continue numbering | Row 2 > List group |
+| `listRestart` | Restart numbering | Row 2 > List group |
+| `toggleTask` | Toggle task | Row 2 > List group |
+| `listIndent` | Indent list | Row 2 > List group |
+| `listOutdent` | Outdent list | Row 2 > List group |
 
 ### Links and anchors
 
 Requires `links()` (plugin ID `links`). Owner: [link commands](../../src/plugins/links/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `link` | Link URL |
-| `unlink` | Remove link |
-| `linkTitle` | Link title |
-| `linkTarget` | Link target |
-| `anchor` | Anchor ID |
-| `removeAnchor` | Remove anchor |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `link` | Link URL | Row 3 |
+| `unlink` | Remove link | No |
+| `linkTitle` | Link title | No |
+| `linkTarget` | Link target | No |
+| `anchor` | Anchor ID | No |
+| `removeAnchor` | Remove anchor | No |
 
 ### Code
 
 Requires `code()` (plugin ID `code`). Owner: [code commands](../../src/plugins/code/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `inlineCode` | Inline code |
-| `codeBlock` | Code block |
-| `codeLanguage` | Code language |
-| `codeIndent` | Indent code |
-| `codeOutdent` | Outdent code |
-| `codeExit` | Exit code block |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `inlineCode` | Inline code | Row 2 |
+| `codeBlock` | Code block | Row 3 |
+| `codeLanguage` | Code language | No |
+| `codeIndent` | Indent code | No |
+| `codeOutdent` | Outdent code | No |
+| `codeExit` | Exit code block | No |
 
 ### Tables
 
 Requires `table()` (plugin ID `table`). Owner: [table commands](../../src/plugins/table/src/commands.ts).
 
-| ID | Label |
-| --- | --- |
-| `insertTable` | Insert table |
-| `addRowBefore` | Insert row before |
-| `addRowAfter` | Insert row after |
-| `addColumnBefore` | Insert column before |
-| `addColumnAfter` | Insert column after |
-| `deleteRow` | Delete rows |
-| `deleteColumn` | Delete columns |
-| `selectRow` | Select row |
-| `selectColumn` | Select column |
-| `selectTable` | Select table |
-| `mergeCells` | Merge cells |
-| `splitCells` | Split cells |
-| `headerRow` | Toggle header row |
-| `headerColumn` | Toggle header column |
-| `headerScope` | Header scope |
-| `tableCaption` | Table caption |
-| `tableLayout` | Table semantics |
-| `tableAlign` | Table alignment |
-| `cellAlign` | Cell alignment |
-| `cellVerticalAlign` | Cell vertical alignment |
-| `tableWidth` | Table width |
-| `tableHeight` | Table height |
-| `cellWidth` | Cell width |
-| `cellHeight` | Cell height |
-| `columnWidth` | Column width |
-| `tableBorderWidth` | Table border width |
-| `cellBorderWidth` | Cell border width |
-| `tableBorderStyle` | Table border style |
-| `cellBorderStyle` | Cell border style |
-| `tableBorderColor` | Table border color |
-| `cellBorderColor` | Cell border color |
-| `tableBackground` | Table background |
-| `cellBackground` | Cell background |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `insertTable` | Insert table | Row 3 |
+| `addRowBefore` | Insert row before | Row 3 > Table group |
+| `addRowAfter` | Insert row after | Row 3 > Table group |
+| `addColumnBefore` | Insert column before | Row 3 > Table group |
+| `addColumnAfter` | Insert column after | Row 3 > Table group |
+| `deleteRow` | Delete rows | Row 3 > Table group |
+| `deleteColumn` | Delete columns | Row 3 > Table group |
+| `selectRow` | Select row | Row 3 > Table group |
+| `selectColumn` | Select column | Row 3 > Table group |
+| `selectTable` | Select table | Row 3 > Table group |
+| `mergeCells` | Merge cells | Row 3 > Table group |
+| `splitCells` | Split cells | Row 3 > Table group |
+| `headerRow` | Toggle header row | Row 3 > Table group |
+| `headerColumn` | Toggle header column | Row 3 > Table group |
+| `headerScope` | Header scope | Row 3 > Table group |
+| `tableCaption` | Table caption | Row 3 > Table group |
+| `tableLayout` | Table semantics | Row 3 > Table group |
+| `tableAlign` | Table alignment | Row 3 > Table group |
+| `cellAlign` | Cell alignment | Row 3 > Table group |
+| `cellVerticalAlign` | Cell vertical alignment | Row 3 > Table group |
+| `tableWidth` | Table width | Row 3 > Table group |
+| `tableHeight` | Table height | Row 3 > Table group |
+| `cellWidth` | Cell width | Row 3 > Table group |
+| `cellHeight` | Cell height | Row 3 > Table group |
+| `columnWidth` | Column width | Row 3 > Table group |
+| `tableBorderWidth` | Table border width | Row 3 > Table group |
+| `cellBorderWidth` | Cell border width | Row 3 > Table group |
+| `tableBorderStyle` | Table border style | Row 3 > Table group |
+| `cellBorderStyle` | Cell border style | Row 3 > Table group |
+| `tableBorderColor` | Table border color | Row 3 > Table group |
+| `cellBorderColor` | Cell border color | Row 3 > Table group |
+| `tableBackground` | Table background | Row 3 > Table group |
+| `cellBackground` | Cell background | Row 3 > Table group |
 
 ### Images
 
 Requires `image()` (plugin ID `image`). Image URLs must satisfy the host's document policy. Owner: [image commands](../../src/plugins/image/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `insertImage` | Insert image |
-| `insertInlineImage` | Insert inline image |
-| `imageURL` | Image URL |
-| `imageAlt` | Alternative text |
-| `imageTitle` | Image title |
-| `imageLink` | Image link |
-| `imageLinkTarget` | Image link target |
-| `imageWidth` | Resize image |
-| `imageCaption` | Image caption |
-| `imageInline` | Make image inline |
-| `imageBlock` | Make image block |
-| `removeImage` | Remove image |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `insertImage` | Insert image | Row 3 |
+| `insertInlineImage` | Insert inline image | No |
+| `imageURL` | Image URL | No |
+| `imageAlt` | Alternative text | No |
+| `imageTitle` | Image title | No |
+| `imageLink` | Image link | No |
+| `imageLinkTarget` | Image link target | No |
+| `imageWidth` | Resize image | No |
+| `imageCaption` | Image caption | No |
+| `imageInline` | Make image inline | No |
+| `imageBlock` | Make image block | No |
+| `removeImage` | Remove image | No |
 
 ### Media
 
 Requires `media()` (plugin ID `media`). URLs and embed providers depend on the host's policy and media configuration. `insertEmbed` needs a configured provider; the standard SDK has none, so this command is disabled by default. Owner: [media commands](../../src/plugins/media/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `insertAudio` | Insert audio |
-| `insertVideo` | Insert video |
-| `insertEmbed` | Insert embed |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `insertAudio` | Insert audio | No |
+| `insertVideo` | Insert video | No |
+| `insertEmbed` | Insert embed | Row 3 |
 
 ### Writing
 
 Requires `writing()` (plugin ID `writing`). The first three entries are plugin-owned dialog openers, not direct calls to the internal apply commands. Owners: [Writing UI](../../src/plugins/writing/src/ui.ts) and [commands](../../src/plugins/writing/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `sourceEdit` | HTML source |
-| `insertCharacter` | Special characters |
-| `slashCommand` | Commands |
-| `toggleAutoformat` | Automatic formatting |
-| `toggleAutolink` | Automatic links |
-| `toggleTextReplacement` | Automatic text replacement |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `sourceEdit` | HTML source | Row 3 |
+| `insertCharacter` | Special characters | Row 3 |
+| `slashCommand` | Commands | No |
+| `toggleAutoformat` | Automatic formatting | No |
+| `toggleAutolink` | Automatic links | No |
+| `toggleTextReplacement` | Automatic text replacement | No |
 
 ### Clipboard
 
 Requires `clipboard()` (plugin ID `clipboard`). Owner: [clipboard commands](../../src/plugins/clipboard/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `toggleMarkdownPaste` | Detect Markdown on paste |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `toggleMarkdownPaste` | Detect Markdown on paste | No |
 
 ### Document language and direction
 
 Requires `languageTools()` (plugin ID `language-tools`). These controls concern document content; toolbar direction is a separate plugin option. Owner: [language commands](../../src/plugins/localization/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `contentLanguage` | Document language |
-| `contentDirection` | Document direction |
-| `textLanguage` | Selected text language |
-| `textDirection` | Selected text direction |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `contentLanguage` | Document language | No |
+| `contentDirection` | Document direction | No |
+| `textLanguage` | Selected text language | No |
+| `textDirection` | Selected text direction | No |
 
 ### Search
 
 Requires `search()` (plugin ID `search`). This is a dialog opener. Owner: [Search UI](../../src/plugins/search/src/ui.ts).
 
-| ID | Label |
-| --- | --- |
-| `search` | Search |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `search` | Search | Row 3 |
 
 ### Templates
 
 Requires `templates()` (plugin ID `templates`). This opens the templates and merge-field dialog. Template insertion also needs a configured template catalog; the standard SDK uses an empty catalog. Owners: [Templates UI](../../src/plugins/templates/src/ui.ts) and [configuration](../../src/plugins/templates/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `templates` | Templates and fields |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `templates` | Templates and fields | No |
 
 ### Document tools
 
 Requires `documentTools()` (plugin ID `document`). These are the plugin-owned controls, including its title and footnote dialogs. Owners: [Document UI](../../src/plugins/document/src/ui.ts) and [commands](../../src/plugins/document/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `documentTitle` | Document title |
-| `insertTOC` | Insert table of contents |
-| `updateTOC` | Update table of contents |
-| `insertFootnote` | Insert footnote |
-| `editFootnote` | Edit footnote |
-| `removeFootnote` | Remove footnote |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `documentTitle` | Document title | No |
+| `insertTOC` | Insert table of contents | No |
+| `updateTOC` | Update table of contents | No |
+| `insertFootnote` | Insert footnote | No |
+| `editFootnote` | Edit footnote | No |
+| `removeFootnote` | Remove footnote | No |
 
 ### Page layout
 
 Requires `layout()` (plugin ID `layout`). `pageLayout` opens the layout and print dialog; `insertPageBreak` is a command. Owners: [Layout UI](../../src/plugins/layout/src/ui.ts) and [commands](../../src/plugins/layout/src/index.ts).
 
-| ID | Label |
-| --- | --- |
-| `pageLayout` | Page layout and print |
-| `insertPageBreak` | Insert page break |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `pageLayout` | Page layout and print | No |
+| `insertPageBreak` | Insert page break | No |
 
 ### Assets (optional)
 
-Requires `assetManager(adapter)` (plugin ID `asset-manager`), added by the host. The standard SDK does not enable it. Adapter capabilities determine available operations; inserting an image also needs the image plugin and an allowed image URL. Owners: [Assets UI](../../src/plugins/asset-manager/src/ui.ts), [adapter contract](../../src/plugins/asset-manager/src/contract.ts), and [host integration guide](../integrations/host.md).
+Requires `assetManager(adapter)` (plugin ID `asset-manager`), added by the host. The standard SDK does not enable it. Adapter capabilities determine available operations; inserting an image also needs the image plugin and an allowed image URL. Owners: [Assets UI](../../src/plugins/asset-manager/src/ui.ts), [adapter contract](../../src/plugins/asset-manager/src/contract.ts), and [host integration guide](integrations/integration-en.md).
 
-| ID | Label |
-| --- | --- |
-| `assets` | Assets |
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `assets` | Assets | No |
 
 ## 10. Optional panels that stay in More tools
 
@@ -624,6 +654,6 @@ These host integrations retain their complete forms in More tools. They are not 
 
 Their file/search inputs, progress, cancellation, and results remain part of the panel during resize. Cancel buttons and result/suggestion buttons are not separate layout tools. Clicking panel controls does not automatically close More tools.
 
-See the [document import](../integrations/documents.md), [language services](../integrations/language.md), and [mentions](../integrations/mentions.md) guides for adapter setup. These plugins are optional and are not enabled merely by editing JSON.
+See [document import](integrations/integration-en.md#document-import), [language services](integrations/integration-en.md#proofing), and [mentions](integrations/integration-en.md#mentions) for adapter setup. These plugins are optional and are not enabled merely by editing JSON.
 
 Dialog actions such as Apply, Cancel, Find next, Print, or Insert template are also outside the row catalog. An icon or command name used inside a dialog does not make it a supported layout ID.

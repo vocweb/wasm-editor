@@ -1,0 +1,12 @@
+.wasme-asset-dialog { width: min(48em, calc(100vw - var(--wasme-space-4, var(--wasme-default-space-4)))); max-height: calc(100vh - var(--wasme-space-5, var(--wasme-default-space-5))); overflow: auto; }
+.wasme-asset-dialog fieldset { min-width: 0; display: grid; gap: var(--wasme-space-2, var(--wasme-default-space-2)); margin-block: var(--wasme-space-3, var(--wasme-default-space-3)); padding: var(--wasme-space-3, var(--wasme-default-space-3)); border: 1px solid var(--wasme-border); border-radius: var(--wasme-radius, var(--wasme-default-radius)); }
+.wasme-asset-dialog details { display: grid; gap: var(--wasme-space-2, var(--wasme-default-space-2)); }
+.wasme-asset-dialog summary { min-height: var(--wasme-control, var(--wasme-default-control)); cursor: pointer; }
+.wasme-asset-dialog progress { width: 100%; }
+.wasme-asset-dialog p { overflow-wrap: anywhere; white-space: pre-line; }
+.wasme-asset-actions { display: flex; flex-wrap: wrap; gap: var(--wasme-space-2, var(--wasme-default-space-2)); align-items: end; margin-block: var(--wasme-space-2, var(--wasme-default-space-2)); }
+.wasme-asset-actions > input { flex: 1; min-width: 0; }
+.wasme-asset-results { max-height: 30vh; overflow: auto; list-style: none; padding: 0; }
+.wasme-asset-results button { width: 100%; text-align: start; overflow-wrap: anywhere; }
+.wasme-asset-dialog button:disabled { color: var(--wasme-muted); cursor: default; }
+@media (max-width: 480px) { .wasme-asset-dialog { padding: var(--wasme-space-3, var(--wasme-default-space-3)); } .wasme-asset-actions > label { width: 100%; } }

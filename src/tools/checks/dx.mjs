@@ -8,7 +8,7 @@ import { currentEvidence, validateEngines } from './tests.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const successful = result => result?.exitCode === 0 && result.signal === null && result.error === null;
-const requiredFiles = ['src/editor/dist/editor.js', 'src/editor/dist/view.js', 'src/editor/dist/content.js', 'src/editor/dist/editor.css', 'src/editor/dist/wasme-style.css', 'src/editor/dist/wasm/wasm_editor_bg.wasm', 'src/editor/dist/wasm/wasm_editor.js', 'src/editor/dist/LICENSE', 'src/editor/dist/THIRD-PARTY-NOTICES.txt'];
+const requiredFiles = ['src/editor/dist/editor.js', 'src/editor/dist/view.js', 'src/editor/dist/content.js', 'src/editor/dist/wasme-editor.css', 'src/editor/dist/wasme-style.css', 'src/editor/dist/wasme-layout.css', 'src/editor/dist/wasme-asset-manager.css', 'src/editor/dist/wasm/wasm_editor_bg.wasm', 'src/editor/dist/wasm/wasm_editor.js', 'src/editor/dist/LICENSE', 'src/editor/dist/THIRD-PARTY-NOTICES.txt'];
 
 // 空の manifest や export 欠落を成功にしないため、manifest と pkg の公開配布契約を照合する。
 // Để không coi manifest rỗng hoặc thiếu export là đạt, đối chiếu hợp đồng phân phối công khai từ manifest và pkg.
@@ -22,7 +22,8 @@ export function validatePackageManifest(manifest, pkg) {
   const exports = pkg.exports;
   return requiredFiles.every(path => files.has(path)) &&
     exports?.['.']?.import === './dist/editor.js' && exports?.['./view']?.import === './dist/view.js' && exports?.['./content']?.import === './dist/content.js' &&
-    exports?.['./style.css'] === './dist/editor.css' && exports?.['./wasme-style.css'] === './dist/wasme-style.css' && exports?.['./wasm/wasm_editor_bg.wasm'] === './dist/wasm/wasm_editor_bg.wasm' &&
+    exports?.['./wasme-editor.css'] === './dist/wasme-editor.css' && !Object.hasOwn(exports, './style.css') && !Object.hasOwn(exports, './editor.css') &&
+    exports?.['./wasme-style.css'] === './dist/wasme-style.css' && exports?.['./wasm/wasm_editor_bg.wasm'] === './dist/wasm/wasm_editor_bg.wasm' &&
     ['.', './view', './content'].every(key => typeof exports[key].types === 'string' && exports[key].types.endsWith('.d.ts') && files.has(`src/editor/${exports[key].types.replace(/^\.\//, '')}`));
 }
 
@@ -99,7 +100,7 @@ const assertionsPass = (rows, names) => Array.isArray(rows) && rows.length === n
 // Để sự tồn tại của hướng dẫn không thành bằng chứng thực thi, ràng buộc report và context với oracle API công khai thực tế.
 export function validatePluginGuide(report, context) {
   return currentEvidence(report, context) && successful(report) && Array.isArray(report.command) && report.command.length > 0 &&
-    report.publicApiOnly === true && referenceValid(report.guide, 'docs/plugins/') && referenceValid(report.example, 'src/examples/') &&
+    report.publicApiOnly === true && referenceValid(report.guide, 'docs/guides/plugins/') && referenceValid(report.example, 'src/examples/') &&
     referenceValid(report.runtimeReport, 'src/tests/artifacts/') && assertionsPass(report.assertions, ['schema-extension', 'command', 'html-roundtrip', 'destroy']);
 }
 
@@ -327,7 +328,7 @@ async function main() {
         } else if (row.id === 'X02') {
           const report = JSON.parse(await readFile(resolve(input.root, 'src/tests/artifacts/plugin-guide.json'), 'utf8'));
           if (!validatePluginGuide(report, input.context)) throw new Error('missing-current-executed-public-plugin-guide');
-          await referencedBytes(input.root, report.guide, 'docs/plugins/');
+          await referencedBytes(input.root, report.guide, 'docs/guides/plugins/');
           await referencedBytes(input.root, report.example, 'src/examples/');
           const ts = await import('typescript/unstable/ast');
           const { API } = await import('typescript/unstable/sync');

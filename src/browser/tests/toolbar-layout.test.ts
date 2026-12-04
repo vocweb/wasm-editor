@@ -25,4 +25,14 @@ describe('toolbar row placement', () => {
       expect(fitToolbarRows(layout, widths, 100, 20, 5, false).visible).toEqual(layout);
     }
   });
+  it('moves a normalized menu trigger atomically and restores its configured position', () => {
+    const grouped = [[['undo', 'listTools', 'bold']], [['tableTools']]];
+    const sizes = new Map([['undo', 20], ['listTools', 30], ['bold', 20], ['tableTools', 30]]);
+    expect(fitToolbarRows(grouped, sizes, 50, 20, 5, true)).toEqual({
+      visible: [[['undo']], []], overflow: ['listTools', 'bold', 'tableTools'], more: true,
+    });
+    expect(fitToolbarRows(grouped, sizes, 200, 20, 5, false)).toEqual({
+      visible: grouped, overflow: [], more: false,
+    });
+  });
 });

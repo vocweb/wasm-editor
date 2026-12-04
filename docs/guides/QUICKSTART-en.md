@@ -1,6 +1,6 @@
 # Quickstart
 
-[English](QUICKSTART-en.md) | [Tiếng Việt](QUICKSTART-vi.md)
+[English](quickstart-en.md) | [Tiếng Việt](quickstart-vi.md)
 
 Build the package and open the existing [HTML example](../../src/examples/html/) in a browser. You do not need to edit JSON or pass a `toolbar` array to get the default editor.
 
@@ -200,7 +200,7 @@ pnpm build:wasm
 pnpm build:packages
 mkdir -p src/tests/artifacts/package
 pnpm --dir src/editor pack --pack-destination ../tests/artifacts/package
-export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.2.0.tgz"
+export EDITOR_TARBALL="$EDITOR_REPO/src/tests/artifacts/package/wasm-editor-editor-0.3.0.tgz"
 ```
 
 The dependency fetch needs the network. The Wasm build uses Cargo offline after that fetch. Build Wasm before packages; the [package builder](../../src/tools/build/packages.mjs) rejects stale Wasm evidence. The tarball name follows the [editor package manifest](../../src/editor/package.json).
@@ -220,46 +220,15 @@ Open <http://127.0.0.1:4180/> in your browser, including from Windows when using
 
 Click the document and type. The default editor is editable and uses its default toolbar without JSON changes. Click **Xuất HTML** (Export HTML) to put `getHTML()` output into the textarea. The [example entry](../../src/examples/html/main.js) does not save it to a server; reloading does not restore your edits. Your application must supply persistence.
 
-The example loads separate UI (`editor.css`) and content (`wasme-style.css`) stylesheets. For CMS publication, use `await editor.getPublishedHTML()` rather than interchange `getHTML()`; the backend validates and stores the canonical fragment, not the Shadow DOM shell or CSS. Read the [publication/CMS boundary](../integrations/host.md#xuất-bản-và-cms) before integrating. The `./view` viewer still needs WASM; the `./content` reader adapter does not.
+The SDK automatically loads UI (`wasme-editor.css`), content (`wasme-style.css`), and plugin CSS inside its own open shadow root. Do not import UI CSS globally. Mounts must be connected before awaiting a factory; abort before removing them. See [0.3 migration, refs, overrides, and five-instance ownership](readme-en.md#migrating-from-02-to-03). For CMS publication, use `await editor.getPublishedHTML()` rather than interchange `getHTML()`; the backend validates and stores the canonical fragment, not the shell or CSS. Read the [publication boundary](integrations/integration-en.md#publishing-and-cms). The `./view` viewer still needs WASM; `./content` does not.
 
 Python's [HTTP server](https://docs.python.org/3/library/http.server.html#command-line-interface) is for local development, not production hosting.
 
 ## 5. Optional: change the default toolbar
 
-You can keep the defaults without editing anything. To customize them, edit `src/editor/config/layout/default.json`, selected by [editor.json](../../src/editor/config/editor.json). Its complete default configuration is:
+You can keep the defaults without editing anything. To customize them, edit [default.json](../../src/editor/config/layout/default.json), selected by [editor.json](../../src/editor/config/editor.json). Use that file as the complete, current configuration, including the `listTools` and `tableTools` menus. See [toolbar profiles](profiles/profile-en.md) for the menu group format.
 
-```json
-{
-  "showOutline": false,
-  "showDocumentMinimap": false,
-  "rows": [
-    [
-      ["undo", "redo"],
-      ["paragraph", "heading1", "heading2", "heading3"],
-      ["font", "fontSize"],
-      ["bold", "italic", "underline", "strike"],
-      ["clearFormat"]
-    ],
-    [
-      ["textColor", "backgroundColor", "highlight"],
-      ["superscript", "subscript", "inlineCode"],
-      ["alignment", "lineHeight"],
-      ["bulletList", "orderedList", "taskList"],
-      ["outdent", "indent"]
-    ],
-    [
-      ["link", "insertImage", "insertTable", "insertEmbed"],
-      ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
-      ["search", "sourceEdit"],
-      ["fullViewport"]
-    ]
-  ]
-}
-```
-
-The first row holds editing history and text formatting. The second holds colors, alignment, lists, and indentation. The third holds insertion and document tools. The owning source is [default.json](../../src/editor/config/layout/default.json).
-
-`rows` is the array of rows. Each row is an array of groups, and each group is an array of button IDs. Group boundaries add visual separators automatically; do not add a separator ID.
+`rows` is the array of rows. Each row is an array of groups; each group contains button IDs or menu group objects. Group boundaries add visual separators automatically; do not add a separator ID.
 
 For example, add Heading 4 by extending the first row's paragraph/heading group:
 
@@ -269,7 +238,7 @@ For example, add Heading 4 by extending the first row's paragraph/heading group:
 
 To move a whole group, cut `["search", "sourceEdit"]` from the third row and insert it as a group in the first row. To move one button, cut its ID from its original group and insert it in the destination group. Keep commas valid and remove any group left empty. To create a group, place its button IDs inside a new array within the destination row.
 
-Keep one to three non-empty rows, non-empty groups, and unique IDs across the layout. IDs such as `bold` are code identifiers, not translated labels. Removing an ID from the rows sends its available control to **More tools**; it does not disable the command. Controls that do not fit also move into More tools. See the [placement owner](../../src/browser/src/ui/toolbar-layout.ts), [full options and button catalog](README-en.md), and [layout profiles](profiles/PROFILE-en.md) for supported IDs, constraints, and advanced layouts.
+Keep one to three non-empty rows, non-empty groups, and unique IDs across the layout. IDs such as `bold` are code identifiers, not translated labels. Removing an ID from the rows sends its available control to **More tools**; it does not disable the command. Controls that do not fit also move into More tools. See the [placement owner](../../src/browser/src/ui/toolbar-layout.ts), [full options and button catalog](readme-en.md), and [layout profiles](profiles/profile-en.md) for supported IDs, constraints, and advanced layouts.
 
 Stop the HTTP server with `Ctrl+C`. From the same terminal, validate the source configuration, rebuild, repack, and replace the demo's installed package:
 
@@ -287,4 +256,4 @@ Reload the browser without its cache to see the changed order. JSON changes affe
 
 ## Verification limits
 
-These instructions follow the repository's executable owners and upstream installation references. They do not claim that fresh-machine installation or the macOS, Linux, and WSL2 recipes were runtime-tested on every operating system. A successful local demo also does not establish release certification; see the [full guide](README-en.md).
+These instructions follow the repository's executable owners and upstream installation references. They do not claim that fresh-machine installation or the macOS, Linux, and WSL2 recipes were runtime-tested on every operating system. A successful local demo also does not establish release certification; see the [full guide](readme-en.md).

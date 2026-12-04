@@ -4,16 +4,17 @@ import { toolbarControls } from '../../../browser/src/ui/toolbar-catalog';
 import { registerToolbarControl } from '../../../browser/src/ui/toolbar-layout';
 import type { View } from '../../../browser/src/api/types';
 import { at, branch, headings, readTree, textContent } from './model';
+import { nativeSelection, ownsFocus } from '../../../browser/src/dom-context';
 
 export function mountDocument(editor: Editor): () => void {
   const document = editor.element.ownerDocument, lifetime = new AbortController(), initial = editor.getState();
   if (!initial.ok) return () => lifetime.abort();
   const snapshot: Pick<View, 'document'> = JSON.parse(initial.value);
   let root = readTree(snapshot.document), frame = 0, disposed = false, closeDialog: (() => void) | undefined;
-  const outline = document.createElement('nav'); outline.className = 'we-outline'; outline.setAttribute('aria-label', 'Document outline');
+  const outline = document.createElement('nav'); outline.className = 'wasme-outline'; outline.setAttribute('aria-label', 'Document outline');
   const heading = document.createElement('h2'); heading.textContent = 'Outline';
-  const entries = document.createElement('ol'); outline.append(heading, entries); editor.element.append(outline);
-  const status = document.createElement('output'); status.setAttribute('aria-label', 'Document tools result'); editor.element.append(status);
+  const entries = document.createElement('ol'); outline.append(heading, entries); editor.ui.append(outline);
+  const status = document.createElement('output'); status.setAttribute('aria-label', 'Document tools result'); editor.ui.append(status);
   const controls: Array<{ button: HTMLButtonElement; command: string; unregister: () => void }> = [];
   function renderOutline() {
     frame = 0; entries.replaceChildren();
@@ -23,7 +24,7 @@ export function mountDocument(editor: Editor): () => void {
       button.addEventListener('click', () => {
         const result = editor.executeCommand('navigateHeading', entry.path.join('/'));
         if (!result.ok) { status.textContent = result.error.message; return; }
-        editor.surface.focus(); document.getSelection()?.anchorNode?.parentElement?.scrollIntoView({ block: 'nearest' });
+        editor.surface.focus(); nativeSelection(editor.surface)?.anchorNode?.parentElement?.scrollIntoView({ block: 'nearest' });
       }); item.append(button); entries.append(item);
     }
   }
@@ -33,7 +34,7 @@ export function mountDocument(editor: Editor): () => void {
     const captured = editor.getSelection(); if (!captured.ok) return;
     const session = new AbortController();
     const selection = captured.value, dialog = document.createElement('dialog'), form = document.createElement('form'), inputLabel = document.createElement('label'), input = document.createElement('textarea'), error = document.createElement('p');
-    dialog.className = 'we-dialog';
+    dialog.className = 'wasme-dialog';
     const heading = document.createElement('h2'); heading.textContent = label;
     dialog.setAttribute('aria-label', label); inputLabel.textContent = label; input.setAttribute('aria-label', label); inputLabel.append(input); error.setAttribute('role', 'alert');
     if (command === 'documentTitle') input.value = root.children[0]?.record.kind === 'document_title' ? textContent(root.children[0]) : '';
@@ -46,12 +47,13 @@ export function mountDocument(editor: Editor): () => void {
         path.pop();
       }
     }
-    const cancel = document.createElement('button'), apply = document.createElement('button'); cancel.type = 'button'; setToolbarControl(cancel, 'cancel', 'Cancel', true); apply.type = 'submit'; setToolbarControl(apply, 'apply', 'Apply', true); apply.classList.add('we-primary-action');
-    const actions = document.createElement('div'); actions.className = 'we-dialog-actions'; actions.append(cancel, apply);
+    const cancel = document.createElement('button'), apply = document.createElement('button'); cancel.type = 'button'; setToolbarControl(cancel, 'cancel', 'Cancel', true); apply.type = 'submit'; setToolbarControl(apply, 'apply', 'Apply', true); apply.classList.add('wasme-primary-action');
+    const actions = document.createElement('div'); actions.className = 'wasme-dialog-actions'; actions.append(cancel, apply);
     const close = () => {
+      const restoreFocus = !disposed && ownsFocus(dialog);
       const selected = editor.getSelection();
       session.abort(); dialog.close(); dialog.remove(); closeDialog = undefined;
-      if (!disposed) {
+      if (restoreFocus) {
         editor.surface.focus();
         const current = editor.getSelection();
         if (selected.ok && current.ok) editor.dispatch({ version: 1, revision: current.value.revision, kind: 'command', timestampMs: Date.now(), steps: [], selection: selected.value.selection });
@@ -65,11 +67,11 @@ export function mountDocument(editor: Editor): () => void {
       if (!restored.ok) { error.textContent = restored.error.message; return; }
       if (run(command, input.value)) close(); else error.textContent = status.textContent;
     }, { signal: session.signal });
-    form.append(heading, inputLabel, error, actions); dialog.append(form); editor.element.append(dialog); closeDialog = close; bindToolbarTooltip(dialog, session.signal); dialog.showModal(); input.focus();
+    form.append(heading, inputLabel, error, actions); dialog.append(form); editor.ui.append(dialog); closeDialog = close; bindToolbarTooltip(dialog, session.signal); dialog.showModal(); input.focus();
   }
   for (const [index, [command, label, input]] of ([['documentTitle', 'Document title', true], ['insertTOC', 'Insert table of contents', false], ['updateTOC', 'Update table of contents', false], ['insertFootnote', 'Insert footnote', true], ['editFootnote', 'Edit footnote', true], ['removeFootnote', 'Remove footnote', false]] as const).entries()) {
     const button = document.createElement('button'); button.type = 'button'; setToolbarControl(button, command, label);
-    if (!controls.length) button.classList.add('we-toolbar-group-start');
+    if (!controls.length) button.classList.add('wasme-toolbar-group-start');
     if (input) button.setAttribute('aria-haspopup', 'dialog');
     button.addEventListener('mousedown', event => event.preventDefault(), { signal: lifetime.signal }); button.addEventListener('click', () => { if (input) open(command, label); else run(command); }, { signal: lifetime.signal });
     controls.push({ button, command, unregister: registerToolbarControl(editor, toolbarControls.document[index]!, button) });

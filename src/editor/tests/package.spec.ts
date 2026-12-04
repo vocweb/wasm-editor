@@ -20,6 +20,10 @@ for (const consumer of consumers) {
     const wasm = await response; expect(wasm.headers()['content-type']).toContain('application/wasm');
     const surface = page.getByRole('textbox', { name: 'Nội dung tài liệu', exact: true });
     await expect(surface).toContainText('Xin chào');
+    expect(await surface.evaluate(element => {
+      const root = element.getRootNode();
+      return root instanceof ShadowRoot && root.mode === 'open' && ['wasme-editor', 'wasme-style'].every(name => [...root.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some(link => new RegExp(`/${name}(?:-[a-zA-Z0-9_-]+)?\\.css$`).test(new URL(link.href).pathname) && link.sheet !== null));
+    })).toBe(true);
     if (contentCss) {
       const stylesheet = await contentCss;
       expect(stylesheet.status()).toBe(200);

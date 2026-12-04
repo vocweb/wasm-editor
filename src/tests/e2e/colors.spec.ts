@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { revealTool } from '../helpers/toolbar';
+import { installEditorDom } from '../helpers/editor-dom';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Document editor', exact: true });
 async function open(page: Page, content = '<p>Hello world</p>') {
@@ -10,7 +13,7 @@ async function selectHello(page: Page) {
   await editor(page).focus();
   await editor(page).locator('p').first().evaluate(paragraph => {
     const text = paragraph.ownerDocument.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT).nextNode()!;
-    paragraph.ownerDocument.getSelection()!.setBaseAndExtent(text, 0, text, 5);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 0, text, 5);
   });
 }
 async function html(page: Page) {
@@ -46,10 +49,10 @@ test('all 256 named color rows show their real swatch and hex, apply only to sel
   const dialog = await colorDialog(page, 'textColor');
   await expect(dialog.getByRole('option')).toHaveCount(256);
   const rows = await dialog.getByRole('option').evaluateAll(options => options.map(option => ({
-    name: option.querySelector('.we-color-text > span')!.textContent!,
+    name: option.querySelector('.wasme-color-text > span')!.textContent!,
     label: option.getAttribute('aria-label')!,
-    hex: option.querySelector('.we-color-hex')!.textContent!.trim(),
-    swatch: getComputedStyle(option.querySelector('.we-color-swatch')!).backgroundColor,
+    hex: option.querySelector('.wasme-color-hex')!.textContent!.trim(),
+    swatch: getComputedStyle(option.querySelector('.wasme-color-swatch')!).backgroundColor,
   })));
   expect(new Set(rows.map(row => row.hex)).size).toBe(256);
   for (const row of rows) {
@@ -143,7 +146,7 @@ test('forced-colors preserves the swatch and visible listbox focus', async ({ pa
   await open(page); await selectHello(page); await page.emulateMedia({ forcedColors: 'active' });
   const dialog = await colorDialog(page, 'textColor');
   await dialog.getByRole('searchbox').fill('#3366CC');
-  const swatch = dialog.getByRole('option').locator('.we-color-swatch');
+  const swatch = dialog.getByRole('option').locator('.wasme-color-swatch');
   await expect(swatch).toHaveCSS('forced-color-adjust', 'none'); await expect(swatch).toHaveCSS('background-color', 'rgb(51, 102, 204)');
   await dialog.getByRole('searchbox').press('ArrowDown');
   await expect(dialog.getByRole('listbox')).toHaveCSS('outline-style', 'solid');

@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import { fileURLToPath } from 'node:url';
 import type * as MediaPlugin from '../../plugins/media/src/index';
 import type * as WasmModule from '../../wasm/pkg/wasm_editor.js';
 import type { Schema } from '../../browser/src/api/types';
 import { revealTool } from '../helpers/toolbar';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 async function open(page: Page, html = '<p>Before</p>') {
   await page.goto(`/?html=${encodeURIComponent(html)}`);
@@ -58,8 +61,9 @@ test('basic block image alt caption link resize and inline conversion preserve e
 test('basic inline image insertion keeps text and supports block conversion', async ({ page }) => {
   await open(page, '<p>AB</p>');
   await page.evaluate(() => {
+    window.acceptance.editor.surface.focus();
     const text = document.createTreeWalker(window.acceptance.editor.surface, NodeFilter.SHOW_TEXT).nextNode()!;
-    document.getSelection()!.setBaseAndExtent(text, 1, text, 1);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 1, text, 1);
   });
   await tool(page, 'insertInlineImage', '/fixtures/pixel.png');
   await page.keyboard.type('X');

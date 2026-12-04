@@ -5,6 +5,7 @@ import { focusToolbarOpener, registerToolbarControl } from '../../../browser/src
 import type { Result } from '../../../browser/src/api/types';
 import { createContentView, type ContentView } from '../../../browser/src/content-view';
 import { exportResolved, previewMergeFields, type StaticTemplate } from './index';
+import { ownsFocus } from '../../../browser/src/dom-context';
 
 /**
  * editor/catalog/initialValues を公開 API の dialog に結び、解除関数を返す。例: const cleanup = mountTemplates(editor, [])。
@@ -13,20 +14,23 @@ import { exportResolved, previewMergeFields, type StaticTemplate } from './index
 export function mountTemplates(editor: Editor, catalog: readonly StaticTemplate[], initialValues?: Readonly<Record<string, string>>): () => void {
   const document = editor.element.ownerDocument;
   const lifetime = new AbortController();
-  const opener = document.createElement('button'); opener.type = 'button'; setToolbarControl(opener, 'templates', 'Templates and fields'); opener.classList.add('we-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
+  const opener = document.createElement('button'); opener.type = 'button'; setToolbarControl(opener, 'templates', 'Templates and fields'); opener.classList.add('wasme-toolbar-group-start'); opener.setAttribute('aria-haspopup', 'dialog');
   let closeActive: (() => void) | undefined;
+  let disposed = false;
   opener.addEventListener('mousedown', event => event.preventDefault(), { signal: lifetime.signal });
   opener.addEventListener('click', () => {
-    if (closeActive) return;
+    if (closeActive || disposed) return;
     let captured = editor.getSelection(); if (!captured.ok) return;
     const session = new AbortController();
     let viewer: ContentView | undefined; let projection = 0;
-    const dialog = document.createElement('dialog'); dialog.className = 'we-dialog we-template-dialog'; dialog.setAttribute('aria-label', 'Templates and merge fields');
+    let projectionAbort: AbortController | undefined;
+    session.signal.addEventListener('abort', () => projectionAbort?.abort(), { once: true });
+    const dialog = document.createElement('dialog'); dialog.className = 'wasme-dialog wasme-template-dialog'; dialog.setAttribute('aria-label', 'Templates and merge fields');
     const heading = document.createElement('h2'); heading.textContent = 'Templates and merge fields';
     const status = document.createElement('p'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const error = document.createElement('p'); error.setAttribute('role', 'alert');
-    const controls = document.createElement('div'); controls.className = 'we-dialog-fields';
-    const actions = document.createElement('div'); actions.className = 'we-dialog-actions';
+    const controls = document.createElement('div'); controls.className = 'wasme-dialog-fields';
+    const actions = document.createElement('div'); actions.className = 'wasme-dialog-actions';
     const selectLabel = document.createElement('label'); selectLabel.textContent = 'Template';
     const select = document.createElement('select'); select.setAttribute('aria-label', 'Template');
     for (const template of catalog) { const option = document.createElement('option'); option.value = template.id; option.textContent = template.title; select.append(option); }
@@ -56,7 +60,7 @@ export function mountTemplates(editor: Editor, catalog: readonly StaticTemplate[
       const result = editor.executeCommand(command, value); report(result); if (result.ok) captured = editor.getSelection();
     };
     const templateInsert = button('insertTemplate', 'Insert template', () => insert('insertTemplate', select.value));
-    templateInsert.classList.add('we-primary-action');
+    templateInsert.classList.add('wasme-primary-action');
     const fieldInsert = button('insertMergeField', 'Insert merge field', () => insert('insertMergeField', key.value));
     const fill = button('fillMergeFields', 'Apply field values', () => { const result = editor.executeCommand('fillMergeFields', values.value); report(result); if (result.ok) captured = editor.getSelection(); });
     const project = async (resolved: boolean) => {
@@ -67,9 +71,10 @@ export function mountTemplates(editor: Editor, catalog: readonly StaticTemplate[
       if (result.ok && resolved) { output.focus(); output.select(); }
       if (!result.ok || resolved) return;
       const schema = editor.getSchema(); if (!schema.ok) { report(schema); return; }
+      projectionAbort?.abort(); projectionAbort = new AbortController();
       viewer?.destroy(); viewer = undefined; const token = ++projection;
       const target = document.createElement('div'); preview.replaceChildren(target);
-      const rendered = await createContentView({ element: target, html: result.value.content, schema: JSON.stringify(schema.value), signal: session.signal, label: 'Sample data preview' });
+      const rendered = await createContentView({ element: target, html: result.value.content, schema: JSON.stringify(schema.value), stylesheets: editor.stylesheets, signal: projectionAbort.signal, label: 'Sample data preview' });
       if (token !== projection || session.signal.aborted) { if (rendered.ok) rendered.value.destroy(); return; }
       if (!rendered.ok) { report(rendered); return; }
       viewer = rendered.value;
@@ -84,13 +89,13 @@ export function mountTemplates(editor: Editor, catalog: readonly StaticTemplate[
       fill.disabled = !fillState.ok || !fillState.value.enabled;
     };
     const unsubscribe = editor.on('commandStateChange', refresh);
-    const close = () => { projection++; session.abort(); viewer?.destroy(); viewer = undefined; unsubscribe(); dialog.close(); dialog.remove(); closeActive = undefined; focusToolbarOpener(editor, opener); };
+    const close = () => { const restoreFocus = !disposed && ownsFocus(dialog); projection++; session.abort(); viewer?.destroy(); viewer = undefined; unsubscribe(); dialog.close(); dialog.remove(); closeActive = undefined; if (restoreFocus) focusToolbarOpener(editor, opener); };
     button('close', 'Close', close); closeActive = close;
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); }, { signal: session.signal });
     dialog.append(heading, explanation, controls, valuesLabel, status, error, preview, outputLabel, actions);
     bindToolbarTooltip(dialog, session.signal);
-    editor.element.append(dialog); refresh(); dialog.showModal(); (catalog.length ? select : key).focus();
+    editor.ui.append(dialog); refresh(); dialog.showModal(); (catalog.length ? select : key).focus();
   }, { signal: lifetime.signal });
   const unregister = registerToolbarControl(editor, toolbarControls.templates[0], opener);
-  return () => { lifetime.abort(); closeActive?.(); unregister(); opener.remove(); };
+  return () => { disposed = true; lifetime.abort(); closeActive?.(); unregister(); opener.remove(); };
 }

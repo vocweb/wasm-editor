@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import { normalizeColorValue } from '../../browser/src/ui/color-palette';
 import { revealTool } from '../helpers/toolbar';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 async function open(page: Page, html: string) {
   await page.goto(`/?html=${encodeURIComponent(html)}`);
@@ -123,7 +126,7 @@ test('basic ordinary text and rich paste inside a cell retain unselected content
   await page.getByRole('textbox').locator('td').click();
   await page.evaluate(() => {
     const text = document.createTreeWalker(window.acceptance.editor.surface.querySelector('td')!, NodeFilter.SHOW_TEXT).nextNode()!;
-    document.getSelection()!.setBaseAndExtent(text, 1, text, 1);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(text, 1, text, 1);
   });
   await paste(page, 'X');
   await expect(page.getByRole('textbox').locator('td')).toHaveText('AXB');

@@ -9,19 +9,16 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-uns
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Ví dụ PHP - Wasm Editor</title>
-    <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/editor.css">
-    <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/wasme-style.css">
     <link rel="stylesheet" href="./page.css">
     <script type="module" src="./main.js"></script>
   </head>
   <body>
-    <main>
+    <main data-editor-example>
       <h1>Ví dụ PHP</h1>
-      <p id="status" role="status">Đang tải trình soạn thảo...</p>
-      <div id="editor" data-initial-html="<?= htmlspecialchars($initialHTML, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></div>
-      <button id="export" type="button" disabled>Xuất HTML</button>
-      <label for="output">HTML đã xuất</label>
-      <textarea id="output" rows="8" readonly></textarea>
+      <p data-status role="status">Đang tải trình soạn thảo...</p>
+      <div data-editor data-initial-html="<?= htmlspecialchars($initialHTML, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"></div>
+      <button data-export type="button" disabled>Xuất HTML</button>
+      <label>HTML đã xuất<textarea data-output rows="8" readonly></textarea></label>
     </main>
   </body>
 </html>

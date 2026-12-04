@@ -5,19 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
     <title>Ví dụ HTML - Wasm Editor</title>
-    <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/editor.css">
-    <link rel="stylesheet" href="./node_modules/@wasm-editor/editor/dist/wasme-style.css">
     <link rel="stylesheet" href="./page.css">
     <script type="module" src="./main.js"></script>
   </head>
   <body>
-    <main>
+    <main data-editor-example>
       <h1>Ví dụ HTML</h1>
-      <p id="status" role="status">Đang tải trình soạn thảo...</p>
-      <div id="editor"></div>
-      <button id="export" type="button" disabled>Xuất HTML</button>
-      <label for="output">HTML đã xuất</label>
-      <textarea id="output" rows="8" readonly></textarea>
+      <p data-status role="status">Đang tải trình soạn thảo...</p>
+      <div data-editor data-initial-html="<p>Xin chào từ HTML.</p>"></div>
+      <button data-export type="button" disabled>Xuất HTML</button>
+      <label>HTML đã xuất<textarea data-output rows="8" readonly></textarea></label>
     </main>
   </body>
 </html>

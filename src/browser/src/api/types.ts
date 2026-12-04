@@ -789,6 +789,9 @@ export interface Plugin {
   /** 重複を検出し、instance ごとの構成を識別する。
    * Nhận diện cấu hình từng instance và phát hiện trùng lặp. */
   readonly id: string;
+  /** root 内で CSS を待ち、未装飾の plugin UI を ready と扱わない。
+   * Đợi CSS trong root để không coi UI plugin chưa định dạng là ready. */
+  readonly stylesheets?: readonly string[];
   /** 名前で command を解決し、toolbar と入力を共有する。
    * Tra cứu command theo tên để chia sẻ giữa toolbar và nhập liệu. */
   readonly commands?: Readonly<Record<string, Command>>;
@@ -842,6 +845,9 @@ export interface EditorOptions {
   /** mount 中は editor に子 DOM を委ね、destroy で元の子へ戻す。
    * Giao DOM con cho editor trong lúc gắn và trả lại con gốc khi destroy. */
   readonly element: HTMLElement;
+  /** 信頼する配信 URL だけを受け取り、記事から CSS 権限を得ない。
+   * Chỉ nhận URL phân phối đáng tin cậy, không lấy quyền CSS từ bài viết. */
+  readonly stylesheets?: { readonly ui?: string; readonly content?: string };
   /** snapshot と併用せず、HTML を core の検証へ渡す。
    * Không dùng cùng snapshot và truyền HTML qua kiểm tra core. */
   readonly html?: string;
@@ -860,8 +866,8 @@ export interface EditorOptions {
   /** plugin の翻訳より host の文言を優先する。
    * Ưu tiên lời của host hơn bản dịch plugin. */
   readonly locale?: Readonly<Record<string, string>>;
-  /** host 所有の CSS class を追加し、文書データと分離する。
-   * Thêm class CSS do host sở hữu và tách khỏi dữ liệu tài liệu. */
+  /** root 内の theme を示し、host の class を変更しない。
+   * Chỉ theme bên trong root, không thay class của host. */
   readonly theme?: string;
   /** 空文書の案内を保存内容に混ぜない。
    * Không trộn lời gợi ý tài liệu rỗng vào nội dung lưu. */

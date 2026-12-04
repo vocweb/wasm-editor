@@ -1,0 +1,30 @@
+html { font-size: 16px; }
+body { margin: 0; font-size: medium; }
+#instances { width: min(900px, 100%); }
+[data-instance] { width: 100%; margin-block: 12px; }
+[data-mount] { width: 100%; }
+#medium-probe { font-size: medium !important; }
+html[data-hostile] * {
+  font-family: fantasy !important;
+  font-style: italic !important;
+  font-weight: 900 !important;
+  line-height: 3 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 5px !important;
+  word-spacing: 9px !important;
+  text-shadow: 2px 2px red !important;
+  -webkit-text-fill-color: lime !important;
+  direction: rtl !important;
+  writing-mode: vertical-rl !important;
+  --wasme-ink: magenta !important;
+  --wasme-paper: lime !important;
+  --wasme-border: red !important;
+  --wasme-accent: yellow !important;
+}
+html[data-hostile] button,
+html[data-hostile] textarea,
+html[data-hostile] dialog { color: magenta !important; background: cyan !important; border: 7px solid orange !important; }
+html[data-hostile] [data-mount] > * { padding: 64px !important; border: 19px solid red !important; box-sizing: content-box !important; }
+html[data-hostile] #instances,
+html[data-hostile] [data-instance],
+html[data-hostile] [data-mount] { writing-mode: horizontal-tb !important; }

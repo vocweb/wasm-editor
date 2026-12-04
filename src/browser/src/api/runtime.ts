@@ -2,7 +2,31 @@ import initWasm, { CoreHandle } from '../../../wasm/pkg/wasm_editor.js';
 import type { EditorOptions, Schema } from './types';
 
 let loading: Promise<unknown> | undefined;
-export const mounted = new WeakSet<HTMLElement>();
+const mounted = new WeakMap<HTMLElement, object>();
+
+export function acquireMount(element: HTMLElement): (() => void) | undefined {
+  if (mounted.has(element)) return undefined;
+  const owner = {};
+  mounted.set(element, owner);
+  return () => { if (mounted.get(element) === owner) mounted.delete(element); };
+}
+
+// 非同期の待機ごとに同じ順で確認し、editor と viewer の失敗 code を揃える。
+// Kiểm tra cùng thứ tự sau mỗi lần chờ bất đồng bộ để editor và viewer trả cùng mã lỗi.
+export function assertMountLive(options: Pick<EditorOptions, 'element' | 'signal'>): void {
+  if (options.signal?.aborted) throw new Error('ABORTED');
+  if (!options.element.isConnected) throw new Error('MOUNT_NOT_CONNECTED');
+}
+
+export function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new Error('ABORTED'));
+  return new Promise<T>((resolve, reject) => {
+    const aborted = () => { signal.removeEventListener('abort', aborted); reject(new Error('ABORTED')); };
+    signal.addEventListener('abort', aborted, { once: true });
+    promise.then(value => { signal.removeEventListener('abort', aborted); resolve(value); }, error => { signal.removeEventListener('abort', aborted); reject(error); });
+  });
+}
 
 // 同じ bindgen instance の初期化を共有し、editor と viewer の並行起動を競合させない。
 // Chia sẻ khởi tạo cùng instance bindgen để editor và viewer chạy đồng thời không tranh chấp.

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { installEditorDom } from '../helpers/editor-dom';
 import { revealTool } from '../helpers/toolbar';
+
+test.beforeEach(async ({ page }) => { await installEditorDom(page); });
 
 async function open(page: Page, html: string) {
   await page.goto(`/?html=${encodeURIComponent(html)}`);
@@ -22,7 +25,7 @@ async function select(page: Page, from: number, to: number) {
     };
     const [anchor, anchorOffset] = point(from);
     const [head, headOffset] = point(to);
-    document.getSelection()!.setBaseAndExtent(anchor, anchorOffset, head, headOffset);
+    window.editorDom.selection(window.acceptance.editor.surface)!.setBaseAndExtent(anchor, anchorOffset, head, headOffset);
   }, { from, to });
 }
 async function html(page: Page): Promise<string> {
@@ -42,7 +45,7 @@ test('basic formatting applies only selected text and undo restores content and 
   await expect(page.locator('button[data-command="bold"]')).toHaveAttribute('aria-pressed', 'true');
   await tool(page, 'undo');
   expect(await html(page)).toBe('<p>Hello world</p>');
-  expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('Hello');
+  expect(await page.evaluate(() => window.editorDom.selection(window.acceptance.editor.surface)?.toString())).toBe('Hello');
   await tool(page, 'redo');
   expect(await html(page)).toBe('<p><strong>Hello</strong> world</p>');
 });
