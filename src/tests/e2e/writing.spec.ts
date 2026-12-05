@@ -10,13 +10,20 @@ async function tool(page: Page, name: string, value?: string) {
 }
 
 test('statistics stay in an edge-to-edge bottom status bar at every viewport and in full viewport', async ({ page }) => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 375, height: 812 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 1024 }, { width: 375, height: 812 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(viewport); await open(page, '<p>Xin chào!</p>');
     const statistics = page.getByLabel('Document statistics'), statusbar = page.locator('#editor .wasme-editor > .wasme-statusbar');
     await expect(statistics).toHaveText('2 words · 9 characters');
     await expect(statistics).toHaveCSS('font-size', '10px');
     await expect(statistics).toHaveCSS('color', 'rgb(112, 112, 112)');
     await expect(statusbar).toHaveCSS('background-color', 'rgb(240, 240, 240)');
+    const branding = statusbar.locator('.wasme-branding'), project = branding.getByRole('link', { name: 'WASM editor', exact: true });
+    await expect(branding).toHaveText('v0.1.1 · Built by WASM editor');
+    await expect(branding).toHaveCSS('font-size', '10px');
+    await expect(project).toHaveAttribute('href', 'https://github.com/vocweb/wasm-editor');
+    await expect(project).toHaveAttribute('target', '_blank');
+    await expect(project).toHaveAttribute('rel', 'noopener noreferrer');
+    await project.focus(); await expect(project).toBeFocused();
     const verifyEdges = async () => {
       const edges = await statusbar.evaluate(element => {
         const box = element.getBoundingClientRect(), parent = element.parentElement!, root = parent.getBoundingClientRect(), style = getComputedStyle(parent), own = getComputedStyle(element);
@@ -24,15 +31,36 @@ test('statistics stay in an edge-to-edge bottom status bar at every viewport and
       });
       expect(edges.left).toBeCloseTo(0, 0); expect(edges.right).toBeCloseTo(0, 0); expect(edges.bottom).toBeCloseTo(0, 0);
       expect(edges.margins).toEqual(['0px', '0px', '0px', '0px']); expect(edges.last).toBe(true);
+      const placement = await branding.evaluate(element => {
+        const box = element.getBoundingClientRect(), footer = element.parentElement!, bounds = footer.getBoundingClientRect();
+        return { right: bounds.right - box.right, inside: box.left >= bounds.left && box.right <= bounds.right, overflow: footer.scrollWidth > footer.clientWidth };
+      });
+      expect(placement.right).toBeCloseTo(0, 0); expect(placement.inside).toBe(true); expect(placement.overflow).toBe(false);
     };
     await verifyEdges();
     const expand = page.getByRole('button', { name: 'Expand editor', exact: true, includeHidden: true });
     await revealTool(expand); await expand.click();
     await expect(page.locator('#editor .wasme-editor')).toHaveClass(/wasme-full-viewport/);
     await verifyEdges();
-    await surface(page).press('End'); await page.keyboard.type(' More');
+    await surface(page).locator('p').click(); await page.keyboard.press('End'); await page.keyboard.type(' More');
     await expect(statistics).toHaveText('3 words · 14 characters');
+    expect(await html(page)).toBe('<p>Xin chào! More</p>');
   }
+});
+
+test('footer branding remains available without writing statistics', async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    window.acceptance.editor.destroy();
+    const result = await window.acceptance.createEditor({ element: document.querySelector<HTMLElement>('#editor')!, html: '<p>Plain editor</p>', plugins: [{ id: 'writing' }] });
+    if (!result.ok) throw new Error(result.error.code);
+    window.acceptance.editor = result.value;
+  });
+  const footer = page.locator('#editor .wasme-statusbar');
+  await expect(footer.getByRole('link', { name: 'WASM editor', exact: true })).toBeVisible();
+  await expect(footer).toHaveText('v0.1.1 · Built by WASM editor');
+  await expect(page.getByLabel('Document statistics')).toHaveCount(0);
+  expect(await html(page)).toBe('<p>Plain editor</p>');
 });
 
 test('basic writing autoformat creates headings and Undo restores the literal marker', async ({ page }) => {

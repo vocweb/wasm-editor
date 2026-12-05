@@ -16,6 +16,7 @@ import { bindToolbarTooltip, setToolbarControl } from './ui/toolbar-control';
 import { createColorPicker } from './ui/color-picker';
 import { isToolbarControlVisible, ToolbarLayout } from './ui/toolbar-layout';
 import { canonicalRecords, projectPublishedHTML } from './content/publication';
+import { version } from '../../../package.json';
 
 const errorCode = (error: unknown): string => typeof error === 'string' ? error : error instanceof Error ? error.message : 'INTERNAL_ERROR';
 
@@ -116,6 +117,12 @@ export class Editor {
     this.toolbar.setAttribute('role', 'toolbar');
     this.toolbar.setAttribute('aria-label', locale.toolbar ?? 'Editor tools');
     const statusbar = document.createElement('div'); statusbar.className = 'wasme-statusbar';
+    const branding = document.createElement('span'); branding.className = 'wasme-branding';
+    const project = document.createElement('a'); project.textContent = 'WASM editor';
+    project.href = 'https://github.com/vocweb/wasm-editor';
+    project.target = '_blank'; project.rel = 'noopener noreferrer';
+    branding.append(`v${version} · Built by `, project);
+    statusbar.append(branding);
     this.statusbar = statusbar;
     this.renderer = new Renderer(this.surface, this.schema, view, true, this.plugins);
     if (options.theme) this.renderer.root.outer.dataset.wasmeTheme = options.theme;

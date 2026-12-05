@@ -49,7 +49,8 @@ try {
   run(optimizer, [binary, '-Oz', '--enable-bulk-memory', '--enable-sign-ext', '--enable-nontrapping-float-to-int', '-o', binary]);
   const bytes = readFileSync(binary);
   rmSync(`${binary}.br`, { force: true });
-  writeFileSync(join(output, 'package.json'), `${JSON.stringify({ name: '@wasm-editor/wasm', version: '0.1.0', type: 'module', license: 'Apache-2.0', files: ['wasm_editor.js', 'wasm_editor.d.ts', 'wasm_editor_bg.wasm', 'wasm_editor_bg.wasm.d.ts', 'LICENSE', 'THIRD-PARTY-NOTICES.txt'], module: 'wasm_editor.js', types: 'wasm_editor.d.ts', sideEffects: false }, null, 2)}\n`);
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  writeFileSync(join(output, 'package.json'), `${JSON.stringify({ name: '@wasm-editor/wasm', version, type: 'module', license: 'Apache-2.0', files: ['wasm_editor.js', 'wasm_editor.d.ts', 'wasm_editor_bg.wasm', 'wasm_editor_bg.wasm.d.ts', 'LICENSE', 'THIRD-PARTY-NOTICES.txt'], module: 'wasm_editor.js', types: 'wasm_editor.d.ts', sideEffects: false }, null, 2)}\n`);
   writeFileSync(join(output, 'LICENSE'), readFileSync(join(root, 'LICENSE')));
   const metadata = JSON.parse(run(process.execPath, ['src/tools/rust.mjs', 'metadata', '--locked', '--offline', '--format-version', '1', '--filter-platform', target], true));
   const entry = metadata.packages.find((pkg) => pkg.name === 'wasm-editor-wasm');

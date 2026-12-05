@@ -4,6 +4,8 @@
 
 Wasm Editor is a visual HTML editor with a Rust/WebAssembly core. Embed it in a CMS, a form, or another web application. It runs in the browser without requiring React or Vue.
 
+Version **0.1.1**. The editor footer displays the version and “Built by [WASM editor](https://github.com/vocweb/wasm-editor)”.
+
 ![Wasm Editor with the default three-row toolbar](docs/guides/images/wasm-editor.png)
 
 ## What it does
