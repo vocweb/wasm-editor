@@ -1,12 +1,14 @@
 # Wasm Editor
 
-[English](README-en.md) | [Tiếng Việt](README-vi.md)
+[English](README.md) | [Tiếng Việt](README-vi.md)
 
 Wasm Editor là trình soạn thảo HTML trực quan có lõi Rust/WebAssembly. Bạn có thể nhúng vào CMS, biểu mẫu hoặc ứng dụng web khác. Editor chạy trong trình duyệt, không yêu cầu React hay Vue.
 
-Phiên bản **0.1.1**. Footer của editor hiển thị phiên bản và dòng “Built by [WASM editor](https://github.com/vocweb/wasm-editor)”.
-
 ![Wasm Editor với toolbar ba hàng mặc định](docs/guides/images/wasm-editor.png)
+
+## Video giới thiệu
+
+[![Video giới thiệu Wasm Editor](docs/guides/images/wasm-editor-intro-vi-poster.jpg)](docs/files/marketing/video/wasm-editor-intro-vi.mp4)
 
 ## Chức năng
 
