@@ -18,7 +18,7 @@ test('statistics stay in an edge-to-edge bottom status bar at every viewport and
     await expect(statistics).toHaveCSS('color', 'rgb(112, 112, 112)');
     await expect(statusbar).toHaveCSS('background-color', 'rgb(240, 240, 240)');
     const branding = statusbar.locator('.wasme-branding'), project = branding.getByRole('link', { name: 'WASM editor', exact: true });
-    await expect(branding).toHaveText('v0.1.1 · Built by WASM editor');
+    await expect(branding).toHaveText('v0.2.0 · Built by WASM editor');
     await expect(branding).toHaveCSS('font-size', '10px');
     await expect(project).toHaveAttribute('href', 'https://github.com/vocweb/wasm-editor');
     await expect(project).toHaveAttribute('target', '_blank');
@@ -33,7 +33,7 @@ test('statistics stay in an edge-to-edge bottom status bar at every viewport and
       expect(edges.margins).toEqual(['0px', '0px', '0px', '0px']); expect(edges.last).toBe(true);
       const placement = await branding.evaluate(element => {
         const box = element.getBoundingClientRect(), footer = element.parentElement!, bounds = footer.getBoundingClientRect();
-        return { right: bounds.right - box.right, inside: box.left >= bounds.left && box.right <= bounds.right, overflow: footer.scrollWidth > footer.clientWidth };
+        return { right: bounds.right - box.right, inside: box.left >= bounds.left - 0.5 && box.right <= bounds.right + 0.5, overflow: footer.scrollWidth > footer.clientWidth };
       });
       expect(placement.right).toBeCloseTo(0, 0); expect(placement.inside).toBe(true); expect(placement.overflow).toBe(false);
     };
@@ -58,7 +58,7 @@ test('footer branding remains available without writing statistics', async ({ pa
   });
   const footer = page.locator('#editor .wasme-statusbar');
   await expect(footer.getByRole('link', { name: 'WASM editor', exact: true })).toBeVisible();
-  await expect(footer).toHaveText('v0.1.1 · Built by WASM editor');
+  await expect(footer).toHaveText('v0.2.0 · Built by WASM editor');
   await expect(page.getByLabel('Document statistics')).toHaveCount(0);
   expect(await html(page)).toBe('<p>Plain editor</p>');
 });

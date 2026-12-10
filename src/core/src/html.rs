@@ -179,6 +179,26 @@ impl Importer<'_> {
             if parent.phrasing() || parent==HtmlTag::Pre {output.push(self.text("",vec![])?);}
             else if !matches!(parent,HtmlTag::Figure|HtmlTag::Table|HtmlTag::Tr|HtmlTag::Ul|HtmlTag::Ol) {let text=self.text("",vec![])?;let paragraph=self.paragraph(vec![text])?;output.push(paragraph);}
         }
+        if parent==HtmlTag::Details {
+            let summary_kind=self.schema.nodes().iter().find(|(_,spec)|spec.html.tag==HtmlTag::Summary).map(|(kind,_)|kind.clone()).ok_or(EditorError::InvalidSchema)?;
+            if let Some(index)=output.iter().position(|child|self.schema.node_spec(child.kind()).is_ok_and(|spec|spec.html.tag==HtmlTag::Summary)) {
+                if index!=0 {let summary=output.remove(index);output.insert(0,summary);self.note("HTML_SUMMARY_MOVED","A details summary was moved to the first position.");}
+                let mut extra=1;
+                while extra<output.len() {
+                    if self.schema.node_spec(output[extra].kind()).is_ok_and(|spec|spec.html.tag==HtmlTag::Summary) {
+                        let children=output[extra].children().cloned().collect::<Vec<_>>();
+                        output[extra]=self.paragraph(children)?;
+                        self.note("HTML_SUMMARY_REMOVED","An extra details summary became a paragraph.");
+                    }
+                    extra+=1;
+                }
+            } else {
+                let text=self.text("Details",vec![])?;
+                let summary=self.branch(&summary_kind,Attributes::new(),vec![text])?;
+                output.insert(0,summary);
+                self.note("HTML_SUMMARY_ADDED","A missing details summary was added.");
+            }
+        }
         Ok(output)
     }
     fn flush_inline(&mut self,inline:&mut Vec<Rc<Node>>,output:&mut Vec<Rc<Node>>)->Result<()> {if inline.iter().all(|node|node.text_buffer().is_some_and(|text|text.chunks().all(|chunk|chunk.trim().is_empty()))) {inline.clear();return Ok(());}output.push(self.paragraph(std::mem::take(inline))?);Ok(())}
@@ -212,4 +232,4 @@ impl Importer<'_> {
 }
 fn active(tag:&str)->bool {matches!(tag,"script"|"style"|"iframe"|"object"|"embed"|"svg"|"math"|"template"|"head"|"noscript"|"noembed"|"noframes"|"xmp"|"plaintext"|"textarea"|"title"|"base"|"link"|"meta")}
 fn valid_value(domain:&AttributeDomain,value:&AttributeValue,schema:&Schema)->bool {domain.accepts(value,schema.policy())}
-fn default_kind(tag:&str)->&str {match tag {"p"=>"paragraph","h1"=>"heading1","h2"=>"heading2","h3"=>"heading3","h4"=>"heading4","h5"=>"heading5","h6"=>"heading6","blockquote"=>"blockquote","ul"=>"bullet_list","ol"=>"ordered_list","li"=>"list_item","pre"=>"code_block","table"=>"table","caption"=>"table_caption","tr"=>"row","td"=>"cell","th"=>"header_cell","figure"=>"image_block","figcaption"=>"image_caption","span"=>"atom","br"=>"hard_break","hr"=>"horizontal_rule","img"=>"image",_=>""}}
+fn default_kind(tag:&str)->&str {match tag {"p"=>"paragraph","h1"=>"heading1","h2"=>"heading2","h3"=>"heading3","h4"=>"heading4","h5"=>"heading5","h6"=>"heading6","blockquote"=>"blockquote","details"=>"spoiler","summary"=>"spoiler_title","ul"=>"bullet_list","ol"=>"ordered_list","li"=>"list_item","pre"=>"code_block","table"=>"table","caption"=>"table_caption","tr"=>"row","td"=>"cell","th"=>"header_cell","figure"=>"image_block","figcaption"=>"image_caption","span"=>"atom","br"=>"hard_break","hr"=>"horizontal_rule","img"=>"image",_=>""}}

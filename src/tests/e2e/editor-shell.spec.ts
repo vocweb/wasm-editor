@@ -235,7 +235,10 @@ test('favicon is served and Outline navigation has a touch-sized target', async 
   const bounds = await chapter.boundingBox();
   expect(bounds!.width).toBeGreaterThanOrEqual(44); expect(bounds!.height).toBeGreaterThanOrEqual(44);
   await chapter.click(); await expect(surface(page)).toBeFocused();
-  expect(await page.evaluate(() => window.editorDom.selection(window.acceptance.editor.surface)?.anchorNode?.parentElement?.closest('h1')?.textContent)).toBe('Chapter');
+  // WebKit はプログラム的な caret を host 要素の selection として表すため、DOM anchor ではなく入力結果で検証する。
+  // WebKit biểu diễn caret lập trình bằng selection trên host, nên kiểm chứng bằng kết quả gõ thay vì DOM anchor.
+  await page.keyboard.type('X');
+  await expect(surface(page).locator('h1')).toHaveText('XChapter');
 });
 
 test('popup actions have labelled icons, keyboard tooltips and working Apply and Cancel', async ({ page }) => {

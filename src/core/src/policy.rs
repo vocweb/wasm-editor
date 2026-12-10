@@ -45,6 +45,12 @@ pub enum HtmlTag {
     /// 引用のブロック境界を通常の段落と区別する。
     /// Phân biệt ranh giới khối trích dẫn với đoạn văn thường.
     Blockquote,
+    /// 折りたたみ領域を通常のブロックから区別する。
+    /// Phân biệt vùng gấp với khối thường.
+    Details,
+    /// 折りたたみの見出しを通常の段落から区別する。
+    /// Phân biệt tiêu đề vùng gấp với đoạn thường.
+    Summary,
     /// 項目の順序に番号の意味を付けないリストを保つ。
     /// Giữ danh sách mà thứ tự mục không mang ý nghĩa đánh số.
     Ul,
@@ -116,10 +122,10 @@ pub enum HtmlTag {
     A,
 }
 impl HtmlTag {
-    pub(crate) fn name(self) -> &'static str { match self { Self::Document | Self::Text => "", Self::P => "p", Self::H1 => "h1", Self::H2 => "h2", Self::H3 => "h3", Self::H4 => "h4", Self::H5 => "h5", Self::H6 => "h6", Self::Nav => "nav", Self::Section => "section", Self::Blockquote => "blockquote", Self::Ul => "ul", Self::Ol => "ol", Self::Li => "li", Self::Pre => "pre", Self::Table => "table", Self::Caption => "caption", Self::Tr => "tr", Self::Td => "td", Self::Th => "th", Self::Figure => "figure", Self::Figcaption => "figcaption", Self::Span => "span", Self::Br => "br", Self::Hr => "hr", Self::Img => "img", Self::Strong => "strong", Self::Em => "em", Self::U => "u", Self::S => "s", Self::Sup => "sup", Self::Sub => "sub", Self::Code => "code", Self::A => "a" } }
+    pub(crate) fn name(self) -> &'static str { match self { Self::Document | Self::Text => "", Self::P => "p", Self::H1 => "h1", Self::H2 => "h2", Self::H3 => "h3", Self::H4 => "h4", Self::H5 => "h5", Self::H6 => "h6", Self::Nav => "nav", Self::Section => "section", Self::Blockquote => "blockquote", Self::Details => "details", Self::Summary => "summary", Self::Ul => "ul", Self::Ol => "ol", Self::Li => "li", Self::Pre => "pre", Self::Table => "table", Self::Caption => "caption", Self::Tr => "tr", Self::Td => "td", Self::Th => "th", Self::Figure => "figure", Self::Figcaption => "figcaption", Self::Span => "span", Self::Br => "br", Self::Hr => "hr", Self::Img => "img", Self::Strong => "strong", Self::Em => "em", Self::U => "u", Self::S => "s", Self::Sup => "sup", Self::Sub => "sub", Self::Code => "code", Self::A => "a" } }
     pub(crate) fn void(self) -> bool { matches!(self, Self::Br | Self::Hr | Self::Img) }
     pub(crate) fn inline(self) -> bool { matches!(self, Self::Text | Self::Span | Self::Br | Self::Img | Self::Strong | Self::Em | Self::U | Self::S | Self::Sup | Self::Sub | Self::Code | Self::A) }
-    pub(crate) fn phrasing(self) -> bool { matches!(self, Self::P | Self::H1 | Self::H2 | Self::H3 | Self::H4 | Self::H5 | Self::H6 | Self::Caption | Self::Figcaption | Self::Span | Self::Strong | Self::Em | Self::U | Self::S | Self::Sup | Self::Sub | Self::Code | Self::A) }
+    pub(crate) fn phrasing(self) -> bool { matches!(self, Self::P | Self::H1 | Self::H2 | Self::H3 | Self::H4 | Self::H5 | Self::H6 | Self::Caption | Self::Figcaption | Self::Summary | Self::Span | Self::Strong | Self::Em | Self::U | Self::S | Self::Sup | Self::Sub | Self::Code | Self::A) }
 }
 /// 属性の出力先を有限にして event 名を排除する。入力は Schema の対応表、結果は安全な名前。例: `HtmlAttribute::Href`。
 /// Giới hạn đích thuộc tính để loại tên sự kiện. Đầu vào là ánh xạ Schema, kết quả là tên an toàn. Ví dụ: `HtmlAttribute::Href`.

@@ -56,7 +56,7 @@ const defaultLayout = {
     ],
     [
       ['link', 'insertImage', 'insertTable', tableGroup, 'insertEmbed'],
-      ['quote', 'codeBlock', 'horizontalRule', 'insertCharacter'],
+      ['quote', 'insertSpoiler', 'codeBlock', 'horizontalRule', 'insertCharacter'],
       ['search', 'sourceEdit'],
       ['fullViewport'],
     ],
@@ -504,9 +504,15 @@ test('real package entry rejects invalid selection or layout before stale finger
   try {
     await copyFromRoot(sandbox, [
       'package.json',
+      'src/tools/preflight.mjs',
       'src/tools/build/packages.mjs',
       'src/tools/build/toolbar-layout-profile.mjs',
+      'src/tools/checks/behavior.mjs',
+      'src/tools/checks/component.mjs',
       'src/tools/checks/dod.mjs',
+      'src/tools/checks/dx.mjs',
+      'src/tools/checks/security.mjs',
+      'src/tools/checks/tests.mjs',
       'src/tools/checks/toolbar-layout.mjs',
       'src/editor/config/editor.json',
       'src/editor/config/layout/default.json',

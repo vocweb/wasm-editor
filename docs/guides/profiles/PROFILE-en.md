@@ -140,7 +140,7 @@ Replace the selected profile's entire JSON with one of these objects. The three-
           "tableBackground", "cellBackground"
         ]
       }, "insertEmbed"],
-      ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
+      ["quote", "insertSpoiler", "codeBlock", "horizontalRule", "insertCharacter"],
       ["search", "sourceEdit"],
       ["fullViewport"]
     ]

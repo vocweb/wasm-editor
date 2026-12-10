@@ -111,7 +111,7 @@ for (const [width, height] of [[320, 812], [375, 812], [768, 1024], [1440, 900]]
   });
 }
 
-test('styled selects preserve keyboard selection, mirrored RTL padding and forced-colors fallback', async ({ page }) => {
+test('styled selects preserve keyboard selection, mirrored RTL padding and forced-colors fallback', async ({ page, browserName }) => {
   await page.goto('/');
   const layout = page.getByRole('button', { name: 'Page layout and print', exact: true, includeHidden: true });
   await revealTool(layout); await layout.click();
@@ -119,6 +119,9 @@ test('styled selects preserve keyboard selection, mirrored RTL padding and force
   const paper = dialog.getByRole('combobox', { name: 'Paper size', exact: true });
   await paper.focus(); await expect(paper).toHaveValue('A4');
   await paper.press('l'); await paper.press('Tab'); await expect(paper).toHaveValue('Letter');
+  // WebKit は type-ahead の文字バッファーを約 1 秒保持するため、"l" の直後の "a" は "la" として不一致になる。
+  // WebKit giữ buffer gõ tắt khoảng 1 giây, nên "a" ngay sau "l" thành "la" và không khớp lựa chọn nào.
+  if (browserName === 'webkit') await page.waitForTimeout(1300);
   await paper.focus(); await paper.press('a'); await paper.press('Tab'); await expect(paper).toHaveValue('A4');
   await dialog.evaluate(element => element.setAttribute('dir', 'rtl'));
   await expect(paper).toHaveCSS('direction', 'rtl');
@@ -130,20 +133,26 @@ test('styled selects preserve keyboard selection, mirrored RTL padding and force
       && style.paddingLeft === style.paddingInlineEnd && parseFloat(style.paddingLeft) > parseFloat(style.paddingRight);
   })).toBe(true);
   await dialog.evaluate(element => element.removeAttribute('dir'));
-  await page.emulateMedia({ forcedColors: 'active' });
-  await expect(paper).toHaveCSS('appearance', 'auto');
-  await expect(paper).toHaveCSS('background-image', 'none');
-  await paper.focus();
-  expect(await paper.evaluate(element => {
-    const style = getComputedStyle(element);
-    return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
-  })).toBe(true);
+  // forced-colors のエミュレーションは Chromium でのみ信頼でき、Firefox BiDi は protocol error、WebKit は未実装になる。
+  // Mô phỏng forced-colors chỉ đáng tin trên Chromium; Firefox BiDi báo protocol error, WebKit không hỗ trợ.
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(paper).toHaveCSS('appearance', 'auto');
+    await expect(paper).toHaveCSS('background-image', 'none');
+    await paper.focus();
+    expect(await paper.evaluate(element => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+    })).toBe(true);
+  }
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Document editor', exact: true }).focus();
-  expect(await page.locator('#editor .wasme-editor').evaluate(element => {
-    const style = getComputedStyle(element);
-    return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && style.outlineOffset === '0px';
-  })).toBe(true);
+  if (browserName === 'chromium') {
+    await page.getByRole('textbox', { name: 'Document editor', exact: true }).focus();
+    expect(await page.locator('#editor .wasme-editor').evaluate(element => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && style.outlineOffset === '0px';
+    })).toBe(true);
+  }
 });
 
 const iconPopupHTML = '<p>Hello world</p><ul><li><p>First</p></li><li><p>Second</p></li></ul><table><tbody><tr><td><p>Cell</p></td></tr></tbody></table>';

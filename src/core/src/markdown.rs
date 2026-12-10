@@ -75,7 +75,7 @@ impl Markdown<'_> {
     fn block(&mut self,node:&Node)->Result<String> {
         let tag=self.schema.node_spec(node.kind())?.html.tag;
         if tag==HtmlTag::Document && !node.attributes().is_empty() {return self.raw_block(node);}
-        if matches!(node.kind(),"document_title"|"table_of_contents"|"footnote_definition"|"page_break") || matches!(tag,HtmlTag::Nav|HtmlTag::Section) {return self.raw_block(node);}
+        if matches!(node.kind(),"document_title"|"table_of_contents"|"footnote_definition"|"page_break") || matches!(tag,HtmlTag::Nav|HtmlTag::Section|HtmlTag::Details|HtmlTag::Summary) {return self.raw_block(node);}
         if matches!(tag,HtmlTag::P|HtmlTag::H1|HtmlTag::H2|HtmlTag::H3|HtmlTag::H4|HtmlTag::H5|HtmlTag::H6) && self.inline_needs_html(node) {return self.raw_block(node);}
         let output=match tag {
             HtmlTag::Document=>{self.attributes(node,&[]);self.blocks(node)?},

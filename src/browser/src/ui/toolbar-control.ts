@@ -1,7 +1,7 @@
 import {
   faAlignLeft, faAnchor, faArrowDown, faArrowLeft, faArrowRight, faArrowUp, faArrowsLeftRight,
   faArrowsUpDown, faAt, faAudioDescription, faBold, faBorderAll, faBorderNone, faCheck,
-  faCheckDouble, faChevronLeft, faChevronRight, faCode, faCopy, faCropSimple, faEllipsis, faEraser, faExpand, faEye, faFileCode, faFileExport, faFileImport,
+  faCheckDouble, faChevronLeft, faChevronRight, faCode, faCopy, faCropSimple, faEllipsis, faEraser, faExpand, faEye, faEyeSlash, faFileCode, faFileExport, faFileImport,
   faFileLines, faFillDrip, faFolderOpen, faFont, faGear, faHeading, faHighlighter, faImage, faImages,
   faIndent, faItalic, faLanguage, faLink, faLinkSlash, faListCheck, faListOl, faListUl,
   faMagnifyingGlass, faMinus, faOutdent, faPaintbrush, faPalette, faParagraph, faPen, faPlus,
@@ -19,7 +19,7 @@ const icons: Readonly<Record<string, typeof faBold>> = {
   bulletList: faListUl, orderedList: faListOl, link: faLink, codeBlock: faFileCode, fullViewport: faExpand,
   strike: faStrikethrough, superscript: faSuperscript, subscript: faSubscript,
   font: faFont, fontSize: faTextHeight, textColor: faPalette, backgroundColor: faFillDrip, highlight: faHighlighter,
-  quote: faQuoteRight, alignment: faAlignLeft, indent: faIndent, outdent: faOutdent, lineHeight: faArrowsUpDown,
+  quote: faQuoteRight, insertSpoiler: faEyeSlash, spoilerTitle: faPen, alignment: faAlignLeft, indent: faIndent, outdent: faOutdent, lineHeight: faArrowsUpDown,
   namedStyle: faPaintbrush, horizontalRule: faMinus, clearFormat: faEraser, copyFormat: faCopy,
   paintFormat: faPaintbrush, paintFormatRepeat: faPaintbrush, cancelFormatPaint: faXmark,
   upperCase: faFont, lowerCase: faFont, titleCase: faFont, taskList: faListCheck, multilevelList: faListOl,
