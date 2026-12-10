@@ -140,7 +140,7 @@ Thay toàn bộ JSON của profile được chọn bằng một trong các objec
           "tableBackground", "cellBackground"
         ]
       }, "insertEmbed"],
-      ["quote", "codeBlock", "horizontalRule", "insertCharacter"],
+      ["quote", "insertSpoiler", "codeBlock", "horizontalRule", "insertCharacter"],
       ["search", "sourceEdit"],
       ["fullViewport"]
     ]

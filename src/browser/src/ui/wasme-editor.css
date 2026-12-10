@@ -169,6 +169,12 @@
 .wasme-command-list .wasme-icon-button { justify-content: flex-start; text-align: start; }
 .wasme-template-dialog { width: min(calc(44em / var(--wasme-ui-scale)), calc(100vw - var(--wasme-space-4, var(--wasme-default-space-4)))); }
 .wasme-template-dialog .wasme-dialog-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 長い HTML source を編集する dialog は viewport いっぱいに広げ、textarea 側でスクロールさせる。 */
+/* Dialog sửa HTML source dài được mở gần toàn màn hình và để textarea tự cuộn. */
+.wasme-dialog.wasme-source-dialog { display: flex; flex-direction: column; width: calc(100vw - 2 * var(--wasme-space-4, var(--wasme-default-space-4))); height: calc(100dvh - 2 * var(--wasme-space-5, var(--wasme-default-space-5))); max-width: none; max-height: none; overflow: auto; }
+.wasme-source-dialog form { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.wasme-source-dialog label { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.wasme-source-dialog textarea { flex: 1; min-height: calc(4 * var(--wasme-control, var(--wasme-default-control))); resize: none; overflow: auto; overscroll-behavior: contain; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.5; tab-size: 2; }
 @media (max-width: 480px) { .wasme-dialog { padding: var(--wasme-space-3, var(--wasme-default-space-3)); } .wasme-dialog-actions > button { flex: 1 1 auto; } .wasme-command-list, .wasme-template-dialog .wasme-dialog-fields { grid-template-columns: minmax(0, 1fr); } }
 .wasme-dialog [role='alert'] { color: #a21b27; }
 .wasme-more-tools, .wasme-menu-group { position: static; }

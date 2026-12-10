@@ -19,7 +19,7 @@ const summary = (page: Page) => root(page).locator('.wasme-more-tools > summary'
 const expected = [
   ['undo', 'redo', 'paragraph', 'heading1', 'heading2', 'heading3', 'font', 'fontSize', 'bold', 'italic', 'underline', 'strike', 'clearFormat'],
   ['textColor', 'backgroundColor', 'highlight', 'superscript', 'subscript', 'inlineCode', 'alignment', 'lineHeight', 'bulletList', 'orderedList', 'taskList', 'listTools', 'outdent', 'indent'],
-  ['link', 'insertImage', 'insertTable', 'tableTools', 'insertEmbed', 'quote', 'codeBlock', 'horizontalRule', 'Special characters', 'Search', 'HTML source', 'fullViewport'],
+  ['link', 'insertImage', 'insertTable', 'tableTools', 'insertEmbed', 'quote', 'insertSpoiler', 'codeBlock', 'horizontalRule', 'Special characters', 'Search', 'HTML source', 'fullViewport'],
 ];
 async function open(page: Page, html = '<p>Alpha bravo</p>') {
   await page.goto(`/?html=${encodeURIComponent(html)}`);

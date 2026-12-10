@@ -1,5 +1,6 @@
 import type { Plugin } from '../../browser/src/api/types';
 import { formatting } from '../../plugins/formatting/src/index';
+import { spoiler } from '../../plugins/spoiler/src/index';
 import { lists } from '../../plugins/lists/src/index';
 import { links } from '../../plugins/links/src/index';
 import { code } from '../../plugins/code/src/index';
@@ -25,5 +26,5 @@ import { composePlugins } from './compose-plugins';
  * @example const plugins = defaultPlugins([localize({ undo: 'Hoàn tác' })]);
  */
 export function defaultPlugins(overrides: readonly Plugin[] = []): readonly Plugin[] {
-  return composePlugins([formatting(), lists(), links(), code(), table(), image(), media(), writing(), search(), templates(), languageTools(), clipboard(), documentTools(), layout()], overrides);
+  return composePlugins([formatting(), spoiler(), lists(), links(), code(), table(), image(), media(), writing(), search(), templates(), languageTools(), clipboard(), documentTools(), layout()], overrides);
 }

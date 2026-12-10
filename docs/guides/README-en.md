@@ -268,6 +268,7 @@ Both content inputs return `INVALID_OPTIONS`; an already-aborted signal returns 
 | [`lists()`](../../src/plugins/lists/src/index.ts), `lists` | No factory options. |
 | [`links()`](../../src/plugins/links/src/index.ts), `links` | No factory options. |
 | [`code()`](../../src/plugins/code/src/index.ts), `code` | No factory options. |
+| [`spoiler()`](../../src/plugins/spoiler/src/index.ts), `spoiler` | No factory options. |
 | [`table()`](../../src/plugins/table/src/index.ts), `table` | No factory options. |
 | [`image()`](../../src/plugins/image/src/index.ts), `image` | No factory options. Image URLs are governed by schema policy. |
 | [`media(options?)`](../../src/plugins/media/src/index.ts), `media` | `providers?: readonly MediaProvider[]`, default `[]`; `autoLoad?: boolean`, default `false`. Each provider has `id`, `origin`, and `embedURL(source: URL): URL`. Source and resulting embed URL must use the configured origin and satisfy schema policy. |
@@ -364,6 +365,7 @@ Custom [`Plugin`](../../src/browser/src/api/types.ts) declarations require `id` 
 | Content language, direction, and UI translation | [Localization](plugins/localization-en.md) |
 | Audio, video, and embeds | [Media](plugins/media-en.md) |
 | Find and replace | [Search](plugins/search-en.md) |
+| Collapsible spoiler sections | [Spoiler](plugins/spoiler-en.md) |
 | Cells, headers, spans, and table clipboard | [Table](plugins/table-en.md) |
 | Templates and merge fields | [Templates](plugins/templates-en.md) |
 | Automatic formatting and writing tools | [Writing](plugins/writing-en.md) |
@@ -494,6 +496,15 @@ Requires `code()` (plugin ID `code`). Owner: [code commands](../../src/plugins/c
 | `codeIndent` | Indent code | No |
 | `codeOutdent` | Outdent code | No |
 | `codeExit` | Exit code block | No |
+
+### Spoiler
+
+Requires `spoiler()` (plugin ID `spoiler`). Owner: [spoiler commands](../../src/plugins/spoiler/src/index.ts).
+
+| ID | Label | Default profile |
+| --- | --- | --- |
+| `insertSpoiler` | Insert spoiler | Row 3 |
+| `spoilerTitle` | Spoiler title | No |
 
 ### Tables
 

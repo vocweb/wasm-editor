@@ -51,6 +51,7 @@ export function mountWriting(editor: Editor, characters: readonly Character[], p
   const source = button(toolbarControls.writing[0], 'HTML source', () => {
     const content = editor.getHTML(); if (!content.ok) return;
     const view = dialog('HTML source'); if (!view) return;
+    view.element.classList.add('wasme-source-dialog');
     const label = document.createElement('label'); label.textContent = 'Filtered HTML fragment';
     const textarea = document.createElement('textarea'); textarea.setAttribute('aria-label', 'Filtered HTML fragment'); textarea.rows = 12; textarea.value = content.value.content;
     label.append(textarea); view.form.append(label);

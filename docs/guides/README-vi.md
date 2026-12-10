@@ -268,6 +268,7 @@ Truyền cả hai đầu vào nội dung trả `INVALID_OPTIONS`; signal đã h�
 | [`lists()`](../../src/plugins/lists/src/index.ts), `lists` | Không có tùy chọn factory. |
 | [`links()`](../../src/plugins/links/src/index.ts), `links` | Không có tùy chọn factory. |
 | [`code()`](../../src/plugins/code/src/index.ts), `code` | Không có tùy chọn factory. |
+| [`spoiler()`](../../src/plugins/spoiler/src/index.ts), `spoiler` | Không có tùy chọn factory. |
 | [`table()`](../../src/plugins/table/src/index.ts), `table` | Không có tùy chọn factory. |
 | [`image()`](../../src/plugins/image/src/index.ts), `image` | Không có tùy chọn factory. URL ảnh do policy schema quản lý. |
 | [`media(options?)`](../../src/plugins/media/src/index.ts), `media` | `providers?: readonly MediaProvider[]`, mặc định `[]`; `autoLoad?: boolean`, mặc định `false`. Mỗi provider có `id`, `origin` và `embedURL(source: URL): URL`. URL nguồn và URL embed kết quả phải dùng origin đã cấu hình và thỏa policy schema. |
@@ -364,6 +365,7 @@ Với phần mở rộng tự tạo, [`Plugin`](../../src/browser/src/api/types.
 | Ngôn ngữ nội dung, hướng chữ và bản dịch UI | [Ngôn ngữ và bản dịch](plugins/localization-vi.md) |
 | Audio, video và embed | [Media](plugins/media-vi.md) |
 | Tìm và thay thế | [Tìm kiếm](plugins/search-vi.md) |
+| Vùng nội dung gấp | [Spoiler](plugins/spoiler-vi.md) |
 | Ô, header, span và clipboard bảng | [Bảng](plugins/table-vi.md) |
 | Template và trường trộn | [Template](plugins/templates-vi.md) |
 | Tự định dạng và công cụ viết | [Hỗ trợ soạn thảo](plugins/writing-vi.md) |
@@ -494,6 +496,15 @@ Cần `code()` (ID plugin `code`). Nguồn sở hữu: [command mã nguồn](../
 | `codeIndent` | Indent code | Không |
 | `codeOutdent` | Outdent code | Không |
 | `codeExit` | Exit code block | Không |
+
+### Spoiler
+
+Cần `spoiler()` (ID plugin `spoiler`). Nguồn sở hữu: [command spoiler](../../src/plugins/spoiler/src/index.ts).
+
+| ID | Nhãn | Default profile |
+| --- | --- | --- |
+| `insertSpoiler` | Insert spoiler | Hàng 3 |
+| `spoilerTitle` | Spoiler title | Không |
 
 ### Bảng
 

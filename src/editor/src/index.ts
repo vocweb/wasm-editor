@@ -1,6 +1,7 @@
 export * from '../../browser/src/index';
 export { localize } from '../../plugins/localize/src/index';
 export { formatting } from '../../plugins/formatting/src/index';
+export { spoiler } from '../../plugins/spoiler/src/index';
 export { lists } from '../../plugins/lists/src/index';
 export { links } from '../../plugins/links/src/index';
 export { code } from '../../plugins/code/src/index';

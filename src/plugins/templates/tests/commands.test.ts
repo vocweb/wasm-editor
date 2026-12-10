@@ -71,7 +71,7 @@ it('resolved output recognizes a field when the custom schema needs no span type
   const base = new CoreHandle('', '');
   let schema: Schema;
   try { schema = JSON.parse(base.getSchema()) as Schema; } finally { base.destroy(); base.free(); }
-  const { atom: _atom, ...nodes } = schema.nodes;
+  const { atom: _atom, mention: _mention, footnote_ref: _footnote, ...nodes } = schema.nodes;
   const h = harness('<p>Hello <span data-merge-key="name" data-fillable="true"></span></p>', JSON.stringify({ ...schema, nodes }));
   try {
     const editor = { getHTML: () => ({ ok: true as const, value: JSON.parse(h.core.getHTML()), diagnostics: [] }) };

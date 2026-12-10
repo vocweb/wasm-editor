@@ -455,8 +455,15 @@ export class Editor {
   }
   private bindInput(): void {
     const listen = { signal: this.abort.signal };
+    // Firefox は mousedown で caret を置いてから focus を発火するため、その restore はクリック位置を古い選択で上書きしてしまう。
+    // Firefox đặt caret trước khi phát focus, nên restore tại focus sẽ ghi đè vị trí click bằng selection cũ.
+    let pointerFocus = false;
+    this.surface.addEventListener('mousedown', () => { pointerFocus = true; }, listen);
+    this.surface.addEventListener('mouseup', () => { pointerFocus = false; }, listen);
+    this.surface.addEventListener('blur', () => { pointerFocus = false; }, listen);
     this.surface.addEventListener('focus', () => {
       if (this.status !== 'ready' || this.native) return;
+      if (pointerFocus) { pointerFocus = false; return; }
       try { this.renderer.restore(this.view.selection); }
       catch (error) { this.emit('error', { code: errorCode(error), message: errorCode(error) }); }
     }, listen);

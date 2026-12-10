@@ -86,6 +86,10 @@ export class Renderer {
       const result: Rendered = { record, children: [], outer, content, text, path };
       this.mapped.set(outer, result); this.mapped.set(content, result);
       this.applyRule(content, spec.html, record.attributes);
+      // 折りたたみ状態を model に混ぜず、編集面だけ開いて内容を直せるようにする。
+      // Không trộn trạng thái gấp vào model; chỉ mở trên mặt soạn để sửa nội dung.
+      if (this.editable && spec.html.tag === 'details') (content as HTMLDetailsElement).open = true;
+      else if (this.editable && spec.html.tag === 'summary') outer.contentEditable = 'false';
       if (text) { this.mapped.set(text, result); outer.append(this.marks(text, record.marks)); }
       for (let index = 0; index < record.children; index++) result.children.push(node([...path, index]));
       for (const child of result.children) outer.append(child.outer);
@@ -143,9 +147,14 @@ export class Renderer {
         if (this.editable && (node.text.length === 0 || node.text.data.endsWith('\n'))) node.outer.append(this.element.ownerDocument.createElement('br'));
       } else {
         node.record = { ...node.record, attributes: delta.attributes };
+        // 属性更新で open を失わず、利用者が閉じた状態を維持する。
+        // Không mất open khi cập nhật thuộc tính, giữ trạng thái người dùng đã đóng.
+        const open = this.editable && spec.html.tag === 'details' ? (node.content as HTMLDetailsElement).open : false;
         this.nodeCleanups.get(node)?.(); this.nodeCleanups.delete(node);
         for (const attribute of Array.from(node.content.attributes)) if (attribute.name !== 'data-we-node') node.content.removeAttribute(attribute.name);
         this.applyRule(node.content, this.schema.nodes[node.record.kind]!.html, delta.attributes);
+        if (this.editable && spec.html.tag === 'details') (node.content as HTMLDetailsElement).open = open;
+        if (this.editable && spec.html.tag === 'summary') node.outer.contentEditable = 'false';
         if (this.editable && spec.atom) node.outer.contentEditable = 'false';
         this.taskCheckbox(node);
         this.decorateNode(node);

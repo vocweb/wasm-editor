@@ -6,7 +6,7 @@
 export const defaultToolbar: readonly string[] = [
   'undo', 'redo', 'bold', 'italic', 'underline', 'paragraph', 'heading2', 'bulletList', 'orderedList', 'link', 'codeBlock', 'fullViewport',
   'strike', 'superscript', 'subscript', 'font', 'fontSize', 'textColor', 'backgroundColor', 'highlight',
-  'heading1', 'heading3', 'heading4', 'heading5', 'heading6', 'quote', 'alignment', 'indent', 'outdent', 'lineHeight', 'namedStyle', 'horizontalRule',
+  'heading1', 'heading3', 'heading4', 'heading5', 'heading6', 'quote', 'insertSpoiler', 'spoilerTitle', 'alignment', 'indent', 'outdent', 'lineHeight', 'namedStyle', 'horizontalRule',
   'clearFormat', 'copyFormat', 'paintFormat', 'paintFormatRepeat', 'cancelFormatPaint', 'upperCase', 'lowerCase', 'titleCase',
   'taskList', 'multilevelList', 'listStyle', 'listStart', 'listReversed', 'listContinue', 'listRestart', 'toggleTask', 'listIndent', 'listOutdent',
   'unlink', 'linkTitle', 'linkTarget', 'anchor', 'removeAnchor', 'inlineCode', 'codeLanguage', 'codeIndent', 'codeOutdent', 'codeExit',

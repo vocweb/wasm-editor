@@ -37,6 +37,9 @@ pub enum Role {
     /// 画像説明を表説明とは別の親構造で検証する。
     /// Kiểm tra mô tả ảnh theo cấu trúc cha riêng với mô tả bảng.
     ImageCaption,
+    /// 折りたたみ見出しを通常のブロックから区別する。
+    /// Phân biệt tiêu đề vùng gấp với khối thường.
+    Summary,
     /// セルを表の行単位に制限する。
     /// Giới hạn ô theo đơn vị hàng của bảng.
     Row,
@@ -206,6 +209,8 @@ impl Schema {
             if matches!(spec.html.tag, HtmlTag::Table) != (spec.role == Role::Table) || matches!(spec.html.tag, HtmlTag::Tr) != (spec.role == Role::Row) || matches!(spec.html.tag, HtmlTag::Td | HtmlTag::Th) != (spec.role == Role::Cell) { return Err(EditorError::InvalidSchema); }
             if (spec.html.tag == HtmlTag::Caption) != (spec.role == Role::Caption) { return Err(EditorError::InvalidSchema); }
             if (spec.html.tag == HtmlTag::Figcaption) != (spec.role == Role::ImageCaption) { return Err(EditorError::InvalidSchema); }
+            if (spec.html.tag == HtmlTag::Summary) != (spec.role == Role::Summary) { return Err(EditorError::InvalidSchema); }
+            if spec.html.tag == HtmlTag::Details && !spec.children.contains(&Role::Summary) { return Err(EditorError::InvalidSchema); }
             if matches!(spec.html.tag,HtmlTag::Strong|HtmlTag::Em|HtmlTag::U|HtmlTag::S|HtmlTag::Sup|HtmlTag::Sub|HtmlTag::Code|HtmlTag::A) {return Err(EditorError::InvalidSchema);}
             if (spec.role==Role::Inline)!=(spec.html.tag.inline() && spec.html.tag!=HtmlTag::Text) || (spec.atom && !matches!(spec.html.tag,HtmlTag::Span|HtmlTag::Br|HtmlTag::Hr|HtmlTag::Img|HtmlTag::Figure)) || (spec.html.tag==HtmlTag::Pre && (!spec.text_only || spec.children.len()!=1 || !spec.children.contains(&Role::Text))) {return Err(EditorError::InvalidSchema);}
             if spec.html.tag==HtmlTag::Figure && spec.atom && ![HtmlAttribute::MediaSrc,HtmlAttribute::MediaType].iter().all(|mapping|spec.html.attributes.iter().any(|(key,value)|value==mapping && spec.attributes[key].required)) {return Err(EditorError::InvalidSchema);}
@@ -277,6 +282,8 @@ impl Schema {
             ("horizontal_rule", Role::Block, HtmlTag::Hr, vec![], 0, true, false),
             ("code_block", Role::Block, HtmlTag::Pre, vec![Role::Text], 1, false, true),
             ("blockquote", Role::Block, HtmlTag::Blockquote, vec![Role::Block, Role::Table], 1, false, false),
+            ("spoiler", Role::Block, HtmlTag::Details, vec![Role::Summary, Role::Block, Role::Table], 1, false, false),
+            ("spoiler_title", Role::Summary, HtmlTag::Summary, vec![Role::Text, Role::Inline], 1, false, false),
             ("bullet_list", Role::Block, HtmlTag::Ul, vec![Role::Block], 1, false, false),
             ("ordered_list", Role::Block, HtmlTag::Ol, vec![Role::Block], 1, false, false),
             ("list_item", Role::Block, HtmlTag::Li, vec![Role::Block, Role::Table], 1, false, false),
@@ -296,7 +303,7 @@ impl Schema {
             ("heading5", Role::Block, HtmlTag::H5, vec![Role::Text, Role::Inline], 1, false, false),
             ("heading6", Role::Block, HtmlTag::H6, vec![Role::Text, Role::Inline], 1, false, false),
         ] {
-            let mut attributes = if matches!(tag, HtmlTag::Text | HtmlTag::Document) { BTreeMap::new() } else { common.clone() };
+            let mut attributes = if matches!(tag, HtmlTag::Text | HtmlTag::Document | HtmlTag::Summary) { BTreeMap::new() } else { common.clone() };
             if tag==HtmlTag::Document {for key in ["lang","dir"] {attributes.insert(key.into(),common[key].clone());}}
             let mut html = HtmlRule::new(tag);
             for (name, mapping) in [("protected",HtmlAttribute::Protected),("id",HtmlAttribute::Id),("reference",HtmlAttribute::Reference),("lang",HtmlAttribute::Lang),("dir",HtmlAttribute::Dir)] { if attributes.contains_key(name) { html.attributes.insert(name.into(), mapping); } }
@@ -392,6 +399,7 @@ impl Schema {
         validate_attributes(node.attributes(), &spec.attributes, &self.data.policy)?;
         if node.child_count() < spec.min_children as usize || node.child_count() > spec.max_children as usize || (spec.atom && node.child_count() != 0) || (node.text_buffer().is_some() != (spec.role == Role::Text)) { return Err(EditorError::InvalidNode); }
         if spec.html.tag==HtmlTag::Figure && !spec.atom && (node.child_count()>2 || node.child(0).is_none_or(|child|!self.node_spec(child.kind()).is_ok_and(|spec|spec.html.tag==HtmlTag::Img)) || node.child(1).is_some_and(|child|!self.node_spec(child.kind()).is_ok_and(|spec|spec.html.tag==HtmlTag::Figcaption))) {return Err(EditorError::InvalidNode);}
+        if spec.html.tag==HtmlTag::Details && node.child(0).is_none_or(|child|self.node_spec(child.kind()).is_ok_and(|spec|spec.role!=Role::Summary)) {return Err(EditorError::InvalidNode);}
         if spec.html.tag==HtmlTag::Img && spec.html.attributes.iter().any(|(key,mapping)|*mapping==HtmlAttribute::Target && node.attributes().contains_key(key)) && !spec.html.attributes.iter().any(|(key,mapping)|*mapping==HtmlAttribute::Href && node.attributes().contains_key(key)) {return Err(EditorError::InvalidAttribute);}
         if spec.role != Role::Text && !node.marks().is_empty() { return Err(EditorError::InvalidNode); }
         let mut marks = BTreeSet::new();
@@ -403,6 +411,7 @@ impl Schema {
         for (index,child) in node.children().enumerate() {
             let role = self.node_spec(child.kind())?.role;
             if role==Role::Title && (spec.role!=Role::Document || index!=0) {return Err(EditorError::InvalidNode);}
+            if role==Role::Summary && (spec.html.tag!=HtmlTag::Details || index!=0) {return Err(EditorError::InvalidNode);}
             if !spec.children.contains(&role) || !html_child(spec.html.tag, self.node_spec(child.kind())?.html.tag) || (spec.text_only && (role != Role::Text || !child.marks().is_empty())) { return Err(EditorError::InvalidNode); }
         }
         Ok(())
@@ -551,7 +560,8 @@ fn color_values(aliases: &[&str]) -> BTreeSet<String> {
 }
 pub(crate) fn html_child(parent: HtmlTag, child: HtmlTag) -> bool {
     match parent {
-        HtmlTag::Document | HtmlTag::Nav | HtmlTag::Section | HtmlTag::Blockquote | HtmlTag::Li | HtmlTag::Td | HtmlTag::Th => !child.inline() && !matches!(child,HtmlTag::Document|HtmlTag::Caption|HtmlTag::Figcaption|HtmlTag::Li|HtmlTag::Tr|HtmlTag::Td|HtmlTag::Th),
+        HtmlTag::Document | HtmlTag::Nav | HtmlTag::Section | HtmlTag::Blockquote | HtmlTag::Li | HtmlTag::Td | HtmlTag::Th => !child.inline() && !matches!(child,HtmlTag::Document|HtmlTag::Caption|HtmlTag::Figcaption|HtmlTag::Li|HtmlTag::Tr|HtmlTag::Td|HtmlTag::Th|HtmlTag::Summary),
+        HtmlTag::Details => child == HtmlTag::Summary || (!child.inline() && !matches!(child,HtmlTag::Document|HtmlTag::Caption|HtmlTag::Figcaption|HtmlTag::Li|HtmlTag::Tr|HtmlTag::Td|HtmlTag::Th|HtmlTag::Summary)),
         HtmlTag::Ul | HtmlTag::Ol => child == HtmlTag::Li,
         HtmlTag::Table => matches!(child, HtmlTag::Caption | HtmlTag::Tr),
         HtmlTag::Tr => matches!(child,HtmlTag::Td|HtmlTag::Th),

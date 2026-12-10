@@ -142,7 +142,10 @@ for (const [width, height] of [[320, 812], [375, 812], [768, 1024], [1440, 900]]
   });
 }
 
-test('forced-colors preserves the swatch and visible listbox focus', async ({ page }) => {
+test('forced-colors preserves the swatch and visible listbox focus', async ({ page, browserName }) => {
+  // forced-colors のエミュレーションは Chromium でのみ信頼でき、Firefox BiDi は protocol error、WebKit は未実装になる。
+  // Mô phỏng forced-colors chỉ đáng tin trên Chromium; Firefox BiDi báo protocol error, WebKit không hỗ trợ.
+  test.skip(browserName !== 'chromium', `forced-colors emulation is unreliable on ${browserName}`);
   await open(page); await selectHello(page); await page.emulateMedia({ forcedColors: 'active' });
   const dialog = await colorDialog(page, 'textColor');
   await dialog.getByRole('searchbox').fill('#3366CC');
