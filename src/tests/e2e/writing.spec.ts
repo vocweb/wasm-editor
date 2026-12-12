@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { revealTool } from '../helpers/toolbar';
+import workspace from '../../../package.json' with { type: 'json' };
+
+const { version } = workspace;
 
 const surface = (page: Page) => page.getByRole('textbox', { name: 'Document editor', exact: true });
 async function open(page: Page, html = '<p></p>') { await page.goto(`/?html=${encodeURIComponent(html)}`); await expect(surface(page)).toBeVisible(); }
@@ -18,7 +21,7 @@ test('statistics stay in an edge-to-edge bottom status bar at every viewport and
     await expect(statistics).toHaveCSS('color', 'rgb(112, 112, 112)');
     await expect(statusbar).toHaveCSS('background-color', 'rgb(240, 240, 240)');
     const branding = statusbar.locator('.wasme-branding'), project = branding.getByRole('link', { name: 'WASM editor', exact: true });
-    await expect(branding).toHaveText('v0.2.0 · Built by WASM editor');
+    await expect(branding).toHaveText(`v${version} · Built by WASM editor`);
     await expect(branding).toHaveCSS('font-size', '10px');
     await expect(project).toHaveAttribute('href', 'https://github.com/vocweb/wasm-editor');
     await expect(project).toHaveAttribute('target', '_blank');
@@ -58,7 +61,7 @@ test('footer branding remains available without writing statistics', async ({ pa
   });
   const footer = page.locator('#editor .wasme-statusbar');
   await expect(footer.getByRole('link', { name: 'WASM editor', exact: true })).toBeVisible();
-  await expect(footer).toHaveText('v0.2.0 · Built by WASM editor');
+  await expect(footer).toHaveText(`v${version} · Built by WASM editor`);
   await expect(page.getByLabel('Document statistics')).toHaveCount(0);
   expect(await html(page)).toBe('<p>Plain editor</p>');
 });
