@@ -62,7 +62,7 @@ try {
   await copy(join(root, 'LICENSE'), join(destination, 'LICENSE'));
   const iconPackage = join(root, 'node_modules/@fortawesome/free-solid-svg-icons');
   const iconMetadata = JSON.parse(await readFile(join(iconPackage, 'package.json'), 'utf8'));
-  const iconNotice = `\n## Font Awesome Free ${iconMetadata.version}: unmodified SVG icons by Fonticons, Inc.\nhttps://fontawesome.com - Icons: CC BY 4.0; code: MIT.\n\n${await readFile(join(iconPackage, 'LICENSE.txt'), 'utf8')}\n`;
+  const iconNotice = `\n## ${iconMetadata.name} ${iconMetadata.version}: Font Awesome Free, unmodified SVG icons by Fonticons, Inc.\nhttps://fontawesome.com - Icons: CC BY 4.0; code: MIT.\n\n${await readFile(join(iconPackage, 'LICENSE.txt'), 'utf8')}\n`;
   await writeFile(join(destination, 'THIRD-PARTY-NOTICES.txt'), `${await readFile(join(wasm, 'THIRD-PARTY-NOTICES.txt'), 'utf8')}${iconNotice}`);
   const graphBytes = await readFile(join(root, 'src/tests/artifacts/wasm/feature-graph.json'));
   if (sha256(graphBytes) !== report.featureGraphSha256) throw new Error('Wasm dependency graph mismatch');

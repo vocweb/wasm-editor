@@ -553,7 +553,7 @@ fn color_values(aliases: &[&str]) -> BTreeSet<String> {
     for red in CHANNELS { for green in CHANNELS { for blue in CHANNELS { insert(red, green, blue); } } }
     for [red, green, blue] in CLASSIC { insert(red, green, blue); }
     for step in 1..=GRAYSCALE_STEPS {
-        let channel = ((255 * step + (GRAYSCALE_STEPS + 1) / 2) / (GRAYSCALE_STEPS + 1)) as u8;
+        let channel = ((255 * step + GRAYSCALE_STEPS.div_ceil(2)) / (GRAYSCALE_STEPS + 1)) as u8;
         insert(channel, channel, channel);
     }
     values

@@ -153,6 +153,10 @@ test('runtime module inventory cannot omit outside-src dependencies, virtual mod
     package: { name: index === 0 ? '@wasm-editor/editor' : 'runtime', version: '1.0.0', license: 'MIT' }, licenseFiles: [licenseFile] }));
   const runtimeNotices = `## runtime 1.0.0: LICENSE\n${licenseText}`;
   assert.equal(validateRuntimeModules(modules, records(), runtimeNotices), true);
+  const metadata = { ...records()[0], path: 'package.json', package: { name: 'wasm-editor-workspace', version: '1.0.0', license: 'MIT' } };
+  assert.equal(validateRuntimeModules([...modules, metadata.path], [...records(), metadata], runtimeNotices), true);
+  assert.equal(validateRuntimeModules(['src/vendor/runtime/index.js'], [{ ...metadata, path: 'src/vendor/runtime/index.js' }], ''), false);
+  assert.equal(validateRuntimeModules(['other.json'], [{ ...metadata, path: 'other.json' }], ''), false);
   assert.equal(validateRuntimeModules([], [], runtimeNotices), false);
   assert.equal(validateRuntimeModules(modules, records().slice(0, 1), runtimeNotices), false);
   assert.equal(validateRuntimeModules(modules, records(), ''), false);
