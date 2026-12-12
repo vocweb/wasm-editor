@@ -165,7 +165,7 @@ export function validateRuntimeModules(modules, records, notices) {
     const matches = records.filter(row => row.path === path);
     if (matches.length !== 1) return false;
     const record = matches[0];
-    const workspace = record.workspace === true && path.startsWith('src/') && !path.startsWith('src/vendor/');
+    const workspace = record.workspace === true && (path === 'package.json' || path.startsWith('src/') && !path.startsWith('src/vendor/'));
     if (record.workspace === true && !workspace) return false;
     return /^[a-f0-9]{64}$/.test(record.sha256) && typeof record.package?.name === 'string' && typeof record.package.version === 'string' &&
       typeof record.package.license === 'string' && record.package.license.length > 0 && Array.isArray(record.licenseFiles) && record.licenseFiles.length > 0 &&
@@ -210,7 +210,7 @@ async function runtimeRecords(root, modules) {
       packages.set(found.directory, { ...found, workspace, licenseFiles });
     }
     const pkg = packages.get(found.directory);
-    records.push({ path, sha256: sha256(await readFile(full)), package: pkg.package, workspace: pkg.workspace && path.startsWith('src/') && !path.startsWith('src/vendor/'), licenseFiles: pkg.licenseFiles });
+    records.push({ path, sha256: sha256(await readFile(full)), package: pkg.package, workspace: pkg.workspace && (path === 'package.json' || path.startsWith('src/') && !path.startsWith('src/vendor/')), licenseFiles: pkg.licenseFiles });
   }
   return { records, packages: [...packages.values()] };
 }

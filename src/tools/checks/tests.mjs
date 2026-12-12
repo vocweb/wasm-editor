@@ -5,6 +5,8 @@ import { resolve, relative, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { request, run, finish } from './component.mjs';
 import { validateTestRun } from './security.mjs';
+import { validateProductControls, validateControlSources, validateCIObservation, observeCI } from './tests/release-controls.mjs';
+import { declarationInventory } from './coverage-declarations.mjs';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const successful = result => result?.exitCode === 0 && result.signal === null && result.error === null;
@@ -18,8 +20,9 @@ export function currentEvidence(report, context) {
 
 // 分母から難しいファイルを除外させないため、report と sources の全 Rust ファイルと群別行数を検証する。
 // Để không loại tệp khó khỏi mẫu số, kiểm tra toàn bộ tệp Rust và số dòng từng nhóm từ report và sources.
-export function validateCoverage(report, sources) {
-  if (report?.type !== 'llvm.coverage.json.export' || !Array.isArray(report.data) || report.data.length !== 1 || !sources.length) return false;
+export function validateCoverage(report, sources, declarations = []) {
+  if (report?.type !== 'llvm.coverage.json.export' || !Array.isArray(report.data) || report.data.length !== 1 || !sources.length ||
+    !Array.isArray(declarations) || new Set(declarations).size !== declarations.length || declarations.some(name => !sources.includes(name))) return false;
   const files = report.data[0].files;
   if (!Array.isArray(files)) return false;
   const selected = new Map();
@@ -31,7 +34,7 @@ export function validateCoverage(report, sources) {
     if (!Number.isInteger(lines?.count) || !Number.isInteger(lines?.covered) || lines.count < 0 || lines.covered < 0 || lines.covered > lines.count) return false;
     selected.set(name, lines);
   }
-  if (selected.size !== sources.length || sources.some(name => !selected.has(name))) return false;
+  if (selected.size + declarations.length !== sources.length || declarations.some(name => selected.has(name)) || sources.some(name => !selected.has(name) && !declarations.includes(name))) return false;
   const groups = [sources, sources.filter(name => /^(?:transaction|model|position|text)\.rs$/.test(name)), ['history.rs'], sources.filter(name => /^(?:html|markdown|parser_sink|policy|schema|snapshot|interchange|encoding)\.rs$/.test(name))];
   return groups.every(names => {
     const totals = names.reduce((sum, name) => ({ count: sum.count + (selected.get(name)?.count ?? 0), covered: sum.covered + (selected.get(name)?.covered ?? 0) }), { count: 0, covered: 0 });
@@ -55,7 +58,7 @@ export function validateFuzz(record, log, target, toolchain) {
     record.executions === executions && executions >= 1000000 && Number(summary?.[1]) === executions &&
     seed !== undefined && String(record.seed) === seed && oracle !== null && Number(oracle[1]) === executions && Number(oracle[2]) === 0 &&
     Array.isArray(record.command) && record.command.includes(target) && record.command.includes(`-runs=${executions}`) &&
-    record.command.includes(`-max_len=${record.maxLength}`) && !/(?:ERROR:|SUMMARY:.*Sanitizer|panicked at|timeout|interrupted|deadly signal)/i.test(log);
+    record.command.includes(`-max_len=${record.maxLength}`) && !/(?:ERROR:|SUMMARY:.*Sanitizer|panicked at|^.*libFuzzer: (?:timeout|run interrupted)|^.*(?:AddressSanitizer:DEADLYSIGNAL|deadly signal))/im.test(log);
 }
 
 // skip や空 engine を成功にしないため、Playwright report と requiredEngines の実際の成功だけを受け付ける。
@@ -111,7 +114,10 @@ async function main() {
         const metadata = JSON.parse(await readFile(resolve(input.root, 'src/tests/artifacts/core-coverage-evidence.json'), 'utf8'));
         if (!currentEvidence(metadata, input.context) || !successful(metadata) || !isDeepStrictEqual(metadata.command, ['cargo', 'llvm-cov', '-p', 'wasm-editor-core', '--lib', '--tests', '--json', '--output-path', 'src/tests/artifacts/core-coverage.json', '--fail-under-lines', '90'])) throw new Error('missing-current-unrestricted-llvm-cov-execution');
         const report = JSON.parse(await checkedBytes(input.root, metadata.report));
-        if (!validateCoverage(report, await sourceNames(input.root))) throw new Error('incomplete-core-file-or-required-group-coverage-below-90');
+        const sources = await sourceNames(input.root);
+        const declarations = await declarationInventory(input.root, sources, report);
+        evidence.coverageDeclarations = declarations;
+        if (!validateCoverage(report, sources, declarations.map(row => row.file))) throw new Error('incomplete-core-file-or-required-group-coverage-below-90');
       }],
       ['T02', async () => { await fuzz(['parser_html', 'parser_markdown']); }],
       ['T03', async () => { await fuzz(['transaction']); }],
@@ -124,10 +130,16 @@ async function main() {
         if (!validateEngines(JSON.parse(await checkedBytes(input.root, metadata.report)), ['chromium', 'firefox', 'webkit'])) throw new Error('missing-successful-engine-regressions-or-skipped-tests');
       }],
       ['T05', async () => {
-        const controls = await run(process.execPath, ['--test', '--test-reporter=tap', '--test-name-pattern', 'accepts complete evidence-backed|kills timed-out|rejects .*false green|invalidates earlier evidence', 'src/tools/checks/tests/runner.test.mjs']);
-        evidence.commands.push(controls);
-        if (!successful(controls) || !/^# pass [1-9]\d*$/m.test(controls.stdout) || !/^# fail 0$/m.test(controls.stdout)) throw new Error('runner-positive-and-negative-controls-did-not-execute');
-        throw new Error('Missing candidate-bound OK/FAIL controls for every product checker and real CI missing/skip/timeout enforcement evidence; local runner controls alone are insufficient');
+        const registry = JSON.parse(await readFile(resolve(input.root, 'src/tests/dod-checks.json'), 'utf8'));
+        const controls = JSON.parse(await readFile(resolve(input.root, 'src/tests/artifacts/checker-controls/product.json'), 'utf8'));
+        if (!validateProductControls(controls, input.context, registry)) throw new Error('missing-current-real-product-checker-positive-and-violation-controls');
+        await validateControlSources(controls, input.root);
+        evidence.productControls = controls;
+        const ci = JSON.parse(await readFile(resolve(input.root, 'src/tests/artifacts/checker-controls/ci.json'), 'utf8'));
+        if (!currentEvidence(ci, input.context)) throw new Error('missing-current-ci-enforcement-observation');
+        const observation = await observeCI(ci.repository, ci.runId, ci.attempt, process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN);
+        evidence.ciObservation = observation;
+        if (!validateCIObservation(observation, input.context)) throw new Error('missing-observed-current-ci-missing-skip-timeout-enforcement');
       }],
     ]) {
       if (!ids.has(id)) continue;

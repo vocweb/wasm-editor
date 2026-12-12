@@ -102,9 +102,9 @@ firebase-debug.log
 *.bndb
 *.pcap
 *.pcapng
-/target/
+target/
 /src/wasm/pkg/
-/src/tests/artifacts/
+**/src/tests/artifacts/
 
 # 認証情報と秘密鍵は、開発用であってもリポジトリに含めない。
 # Không đưa thông tin xác thực và khóa riêng vào repository, kể cả khi dùng để phát triển.
@@ -149,3 +149,13 @@ blob-report/
 *.log
 *.heapsnapshot
 *.cpuprofile
+
+# ローカル設定と計測データから、認証情報や個人のパスが公開されるのを防ぐ。
+# Ngăn thông tin xác thực và đường dẫn cá nhân bị công khai qua cấu hình cục bộ hoặc dữ liệu đo.
+.direnv/
+.idea/
+**/.vscode/mcp.json
+**/.vscode/*.local.json
+*.profraw
+*.profdata
+*.rs.bk

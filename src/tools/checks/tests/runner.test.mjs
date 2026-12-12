@@ -71,7 +71,7 @@ test('runs all required rows when a shared source entry point changes', async t 
 test('kills timed-out subprocess trees before returning failure', async t => {
   const input = await project(t, 'timeout');
   failed(await runChecks({ ...input, timeoutMs: 500 }));
-  const pid = Number(await readFile(join(input.root, 'src/tests/descendant.pid'), 'utf8'));
+  const pid = Number(await readFile(join(input.root, 'src/tests/artifacts/descendant.pid'), 'utf8'));
   await new Promise(resolve => setTimeout(resolve, 40));
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
@@ -161,6 +161,17 @@ test('CLI exits zero and persists its successful structured report', async t => 
   assert.deepEqual(JSON.parse(await readFile(join(input.root, 'src/tests/artifacts/dod-release.json'), 'utf8')), result.report);
 });
 
+test('CLI accepts bounded component deadlines and still fails a timed-out checker', async t => {
+  const input = await cliProject(t);
+  const positive = await cli(input.root, ['--scope=release', '--timeout-ms=300000']);
+  assert.equal(positive.code, 0);
+  input.registry.tools.security.args = ['timeout'];
+  await writeFile(join(input.root, 'src/tests/dod-checks.json'), JSON.stringify(input.registry));
+  const negative = await cli(input.root, ['--scope=release', '--timeout-ms=250']);
+  assert.equal(negative.code, 1);
+  assert.equal(negative.report.tools[0].error, 'timeout');
+});
+
 test('CLI exits nonzero and still persists FAIL reports without exposing child stderr', async t => {
   const input = await cliProject(t);
   input.registry.tools.security.args = ['nonzero'];
@@ -173,7 +184,9 @@ test('CLI exits nonzero and still persists FAIL reports without exposing child s
   assert.equal(JSON.parse(await readFile(join(input.root, 'src/tests/artifacts/dod-release.json'), 'utf8')).status, 'FAIL');
 });
 
-for (const args of [[], ['--scope=unknown'], ['--scope=pr', '--report=../escape.json']]) {
+for (const args of [[], ['--scope=unknown'], ['--scope=pr', '--report=../escape.json'],
+  ...['0', '-1', 'NaN', '600001'].map(value => ['--scope=release', `--timeout-ms=${value}`]),
+  ['--scope=release', '--timeout-ms=1000', '--timeout-ms=2000']]) {
   test(`CLI rejects invalid invocation ${JSON.stringify(args)} with structured failure`, async t => {
     const input = await cliProject(t);
     const result = await cli(input.root, args);

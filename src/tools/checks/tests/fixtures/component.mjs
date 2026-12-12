@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
@@ -9,7 +9,8 @@ try {
   const mode = process.argv[2];
   if (mode === 'timeout') {
     const descendant = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-    await writeFile('src/tests/descendant.pid', String(descendant.pid));
+    await mkdir('src/tests/artifacts', { recursive: true });
+    await writeFile('src/tests/artifacts/descendant.pid', String(descendant.pid));
     setInterval(() => {}, 1000);
   } else if (mode === 'overflow' || mode === 'stderroverflow') {
     (mode === 'overflow' ? process.stdout : process.stderr).write('x'.repeat(65536));

@@ -15,7 +15,7 @@
     "os": null,
     "browsers": [],
     "inputSources": [],
-    "fuzzToolchain": null,
+    "fuzzToolchain": "nightly-2026-11-29",
     "hostCapabilities": [],
     "requiredBrowsers": ["chrome", "firefox", "safari"],
     "requiredInputSources": ["vietnamese-telex", "vietnamese-vni", "japanese-romaji", "chinese-simplified-pinyin"],

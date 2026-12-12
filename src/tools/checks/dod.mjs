@@ -284,6 +284,7 @@ async function saveReport(root, path, report) {
 async function main() {
   let scope;
   let output;
+  let timeoutMs = 30000;
   let root;
   let context = null;
   let report;
@@ -291,11 +292,16 @@ async function main() {
     root = await realpath(process.cwd());
     const seen = new Set();
     for (const arg of process.argv.slice(2)) {
-      const match = /^--(scope|report)=(.+)$/.exec(arg);
+      const match = /^--(scope|report|timeout-ms)=(.+)$/.exec(arg);
       requireValue(match && !seen.has(match[1]), 'invalid-cli-arguments');
       seen.add(match[1]);
       if (match[1] === 'scope') scope = match[2];
-      else output = match[2];
+      else if (match[1] === 'report') output = match[2];
+      else {
+        requireValue(/^\d+$/.test(match[2]), 'invalid-process-limits');
+        timeoutMs = Number(match[2]);
+        requireValue(Number.isSafeInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 600000, 'invalid-process-limits');
+      }
     }
     requireValue(scopes.includes(scope), 'invalid-scope');
     output ??= `src/tests/artifacts/dod-${scope}.json`;
@@ -318,7 +324,7 @@ async function main() {
         changedFiles = null;
       }
     }
-    report = await runChecks({ root, registry, context, scope, changedFiles });
+    report = await runChecks({ root, registry, context, scope, changedFiles, timeoutMs });
     let contextUnchanged = false;
     try {
       contextUnchanged = isDeepStrictEqual(context, await collectContext(root));
