@@ -34,6 +34,3 @@ path = "fuzz_targets/transaction.rs"
 test = false
 doc = false
 bench = false
-
-[patch.crates-io]
-html5ever = { path = "../../vendor/html5ever" }

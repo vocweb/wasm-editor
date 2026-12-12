@@ -22,6 +22,3 @@ lto = true
 codegen-units = 1
 strip = "debuginfo"
 panic = "abort"
-
-[patch.crates-io]
-html5ever = { path = "src/vendor/html5ever" }
