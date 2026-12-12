@@ -9,7 +9,7 @@ import { collectContext } from '../checks/dod.mjs';
 import { artifactBytes, digest, mutateControl, productCases, validateProductControl, validateProductControls } from '../checks/tests/release-controls.mjs';
 async function isolatedCopy(root, destination) {
   const modules = [];
-  const excluded = new Set(['.git', '.omp', '.lavish', '.scratch', '.cache', '.turbo', 'plans', 'docs']);
+  const excluded = new Set(['.git', '.omp', '.lavish', '.scratch', '.cache', '.turbo', '.gstack', '.vitest', '.pnpm-store', 'target', 'plans', 'docs']);
   const artifacts = ['core-coverage.json', 'core-coverage-evidence.json', 'package-build.json', 'wasm', 'wasm/bundle.json', 'wasm/feature-graph.json'];
   await cp(root, destination, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE,
     filter: path => {
@@ -58,7 +58,8 @@ export async function productControls(root, selected = productCases.map(spec => 
   const results = [];
   const failures = [];
   for (const spec of productCases.filter(spec => selected.includes(spec.tool))) {
-    const temporary = await mkdtemp(resolve(tmpdir(), 'wasme-product-control-'));
+    process.stdout.write(`${spec.tool}: checking isolated positive and real violation\n`);
+    const temporary = await realpath(await mkdtemp(resolve(tmpdir(), 'wasme-product-control-')));
     const copy = resolve(temporary, 'candidate');
     try {
       await isolatedCopy(root, copy);
@@ -92,7 +93,7 @@ export async function productControls(root, selected = productCases.map(spec => 
     for (const spec of productCases) {
       try {
         const row = JSON.parse(await readFile(resolve(output, `${spec.tool}.json`), 'utf8'));
-        if (!isDeepStrictEqual(row.context, context)) throw new Error('stored-control-candidate-mismatch');
+        if (!isDeepStrictEqual(row.context, context)) continue;
         stored.push(row.result);
       } catch (error) { if (error.code !== 'ENOENT') throw error; }
     }

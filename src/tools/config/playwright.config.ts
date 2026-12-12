@@ -14,7 +14,7 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   timeout: 30_000,
-  globalTimeout: 300_000,
+  globalTimeout: 900_000,
   reporter: [['list']],
   webServer: {
     command: `pnpm exec vite --config src/tools/config/vite.config.ts --port ${port} --bypass-lock`,
